@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Surya Namaskar | FitFlow Motion</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/yoga_session.css') }}">
+</head>
+<body data-tracking-mode="yoga" data-groq-voice-enabled="{{ 'true' if groq_voice_enabled else 'false' }}">
+  <div class="yoga-shell">
+    <header class="topbar">
+      <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">F</span><span>FitFlow <strong>Motion</strong></span></a>
+      <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{{ url_for('web.dashboard') }}">Yoga</a><span>›</span><strong>Surya Namaskar</strong></nav>
+      <div class="profile-chip"><span class="profile-avatar">{{ session["username"][0]|upper }}</span><span><strong>{{ session["username"] }}</strong><small>Yoga session</small></span></div>
+    </header>
+    <main>
+      <div class="page-heading"><p class="eyebrow">GUIDED YOGA</p><a class="back-link" href="{{ url_for('web.dashboard') }}">← Back to plan</a></div>
+      <section class="yoga-layout" aria-label="Surya Namaskar session">
+        <aside class="sequence-card">
+          <p class="eyebrow">12-POSTURE SEQUENCE</p>
+          <h1>Surya Namaskar</h1>
+          <p class="sequence-subtitle">A steady, guided round at your own pace.</p>
+          <div class="current-posture" aria-live="polite"><span id="yoga-step">STEP 1 OF 12</span><h2 id="yoga-posture-name">Pranamasana</h2><p id="yoga-cue">Stand tall with palms together at your chest.</p></div>
+          <ol class="sequence-list" id="sequence-list">
+            <li class="active" data-step="1"><span>01</span>Pranamasana</li>
+            <li data-step="2"><span>02</span>Hasta Uttanasana</li>
+            <li data-step="3"><span>03</span>Padahastasana</li>
+            <li data-step="4"><span>04</span>Ashwa Sanchalanasana</li>
+            <li data-step="5"><span>05</span>Parvatasana</li>
+            <li data-step="6"><span>06</span>Ashtanga Namaskara</li>
+            <li data-step="7"><span>07</span>Bhujangasana</li>
+            <li data-step="8"><span>08</span>Parvatasana</li>
+            <li data-step="9"><span>09</span>Ashwa Sanchalanasana</li>
+            <li data-step="10"><span>10</span>Padahastasana</li>
+            <li data-step="11"><span>11</span>Hasta Uttanasana</li>
+            <li data-step="12"><span>12</span>Pranamasana</li>
+          </ol>
+          <div class="session-actions">
+            <button id="camera-start" class="start-button" type="button">Start session <span>→</span></button>
+            <button id="camera-stop" class="stop-button" type="button" disabled>Stop camera</button>
+            <p class="camera-status" id="camera-status" role="status" aria-live="polite">Camera is off</p>
+          </div>
+        </aside>
+        <section class="camera-card" aria-label="Live Surya Namaskar camera">
+          <div class="camera-stage">
+            <video id="camera-preview" autoplay playsinline muted></video>
+            <canvas id="pose-overlay" aria-hidden="true"></canvas>
+            <div class="camera-message" id="camera-message"><span aria-hidden="true">♧</span><h2>Set up your mat</h2><p>Place the camera far enough back to show your full body from head to feet.</p></div>
+            <div class="camera-live-badge"><span></span> LIVE POSE GUIDANCE</div>
+          </div>
+          <div class="camera-footer"><span>Angle checks are movement estimates</span><span>Move within a comfortable range</span></div>
+        </section>
+        <aside class="insights-column">
+          <article class="insight-card progress-card">
+            <div class="card-label"><span>ROUND PROGRESS</span><span class="live-pill">LIVE</span></div>
+            <div class="round-count"><strong id="yoga-rounds">0</strong><span>rounds complete</span></div>
+            <div class="progress-heading"><span>Postures</span><strong id="yoga-progress-label">0 / 12</strong></div>
+            <div class="progress-track"><span id="yoga-progress"></span></div>
+            <p class="hold-label">Steady hold <strong id="yoga-hold">0.0 / 0.8 sec</strong></p>
+          </article>
+          <article class="insight-card feedback-card">
+            <p class="eyebrow">LIVE COACH</p><h2>Posture guidance</h2>
+            <p class="tracking-message" id="tracking-message">Start the camera to check your first posture.</p>
+            <p class="save-status" id="yoga-save-status" role="status" aria-live="polite">A full 12-posture round saves automatically to Yoga History.</p>
+          </article>
+          <article class="insight-card angle-card">
+            <p class="eyebrow">ESTIMATED JOINT ANGLES</p><small class="view-side" id="yoga-view-side">Waiting for visible landmarks</small>
+            <div><span id="yoga-elbows-label">Elbows</span><strong id="yoga-elbows">—</strong></div>
+            <div><span>Hips</span><strong id="yoga-hips">—</strong></div>
+            <div><span>Knees</span><strong id="yoga-knees">—</strong></div>
+            <small>Approximate webcam measurements; not medical or expert form assessment.</small>
+          </article>
+        </aside>
+      </section>
+    </main>
+  </div>
+  <script src="https://cdn.socket.io/4.8.3/socket.io.min.js"></script>
+  <script src="{{ url_for('static', filename='js/voice_output.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/camera_preview.js') }}"></script>
+</body>
+</html>
+

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meditation session | FitFlow Motion</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/meditation_session.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
+</head>
+<body data-tracking-mode="meditation" data-session-duration="{{ plan.duration }}" data-groq-voice-enabled="{{ 'true' if groq_voice_enabled else 'false' }}">
+  {% if music_url %}<audio id="meditation-music" src="{{ music_url }}" preload="none" loop></audio>{% endif %}
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('web.dashboard') }}"><img class="brand-mark-image" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><span>FitFlow <strong>Motion</strong></span></a>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{{ url_for('web.dashboard') }}">Yoga &amp; Meditation</a><span>›</span><strong>Session</strong></nav>
+    <div class="profile-chip"><span class="profile-avatar">{{ session["username"][0]|upper }}</span><span><strong>{{ session["username"] }}</strong><small>Meditation session</small></span></div>
+  </header>
+  <div class="session-shell">
+    <main>
+      <section class="session-layout">
+        <aside class="configure-card">
+          <p class="eyebrow">YOUR SESSION</p><h2>Configure meditation</h2>
+          <div class="config-field"><span>Duration</span><strong>{{ plan.duration }} minutes</strong></div>
+          <div class="config-field music-field"><span>Background music</span><strong>{{ plan.music }}</strong></div>
+          <div class="meditation-note"><span>✦</span><p>Settle into a comfortable seated position. No particular pose is required.</p></div>
+          <div class="session-actions">
+            <button id="camera-start" class="start-button" type="button">Start session <span>→</span></button>
+            <button id="camera-stop" class="stop-button" type="button" disabled>Stop camera</button>
+            <p class="camera-status" id="camera-status" role="status" aria-live="polite">Camera is off</p>
+          </div>
+          <a class="edit-button" href="{{ url_for('web.dashboard') }}">Edit meditation plan <span>↗</span></a>
+        </aside>
+        <section class="camera-card" aria-label="Live meditation camera">
+          <div class="camera-stage">
+            <video id="camera-preview" autoplay playsinline muted></video>
+            <canvas id="pose-overlay" aria-hidden="true"></canvas>
+            <div class="camera-message" id="camera-message"><span aria-hidden="true">✧</span><h2>Prepare your space</h2><p>Start the camera and sit comfortably so your upper body is visible.</p></div>
+            <div class="camera-live-badge"><span></span> POSTURE CHECK</div>
+          </div>
+          <div class="camera-footer"><span>Seated posture guidance</span><span>Your session begins when ready</span></div>
+        </section>
+        <aside class="insights-column">
+          <article class="insight-card timer-card">
+            <div class="card-label"><span>SESSION PROGRESS</span><span class="live-pill">{{ plan.duration }} MIN</span></div>
+            <div class="duration-box">
+              <span>TIME REMAINING</span><strong id="meditation-timer">{{ "%02d:00"|format(plan.duration) }}</strong>
+              <div class="timer-track"><span id="meditation-progress"></span></div>
+              <small id="timer-caption">Timer starts when your seated posture is ready.</small>
+              <a id="meditation-report-link" class="meditation-report-link" href="#" hidden>View your session report →</a>
+            </div>
+          </article>
+          <article class="insight-card feedback-card">
+            <p class="eyebrow">POSTURE READINESS</p><h2>Live guidance</h2>
+            <p class="tracking-message" id="tracking-message">Start the camera to check your seated posture.</p>
+            <div class="readiness-list" id="meditation-readiness-list"><span data-check="seated" data-state="unavailable"><i>–</i> Seated position</span><span data-check="upright" data-state="unavailable"><i>–</i> Upright torso</span><span data-check="head_aligned" data-state="unavailable"><i>–</i> Head centered</span><span data-check="shoulders_level" data-state="unavailable"><i>–</i> Shoulders level</span></div>
+          </article>
+          <div class="tip-card"><span class="tip-icon">♫</span><p><strong>{{ plan.music }}</strong><br>{% if plan.music == "No music" %}Your meditation will be quiet.{% else %}Plays during your meditation session.{% endif %}</p></div>
+        </aside>
+      </section>
+    </main>
+  </div>
+  <script src="https://cdn.socket.io/4.8.3/socket.io.min.js"></script>
+  <script src="{{ url_for('static', filename='js/voice_output.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/camera_preview.js') }}"></script>
+</body>
+</html>
+
+

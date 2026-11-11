@@ -1,0 +1,72 @@
+/* Shared FitFlow Motion light navy, teal, and leaf-green theme for app pages. */
+:root{--ink:#17283c;--muted:#657386;--soft-muted:#8390a0;--line:#e4e5df;--green:#648b3e;--green-deep:#557b2e;--teal:#118d87;--accent:#087f7b;--accent-hover:#066e6a;--accent-soft:#e9f5f2;--pale:#f1f6eb;--page:#f8f8f4}
+body:not(.login-page){background:var(--page);color:var(--ink)}
+.topbar,.report-header,.report-nav,.coach-header,.dashboard-page .site-header{background:#fff;border-color:var(--line);box-shadow:0 4px 18px rgba(23,40,60,.035)}
+.brand-mark,.dashboard-mark{color:transparent!important;font-size:0!important;background-color:transparent!important;background-image:url("/static/images/fitflow-motion-mark.svg")!important;background-position:center!important;background-repeat:no-repeat!important;background-size:contain!important;border-radius:0!important;box-shadow:none!important}
+.brand strong,.dashboard-brand b{color:var(--teal)!important}
+.user-chip,.profile-avatar{background:var(--accent-soft)!important;color:#176d68!important;border-color:#cce8e3!important}
+.content-card,.report-card,.metric-card,.summary-card,.setup-card,.plan-summary,.configure-card,.insight-card,.sequence-card,.conversation-panel,.chat-panel,.coach-promo,.tip-card,.coach-safety,.history-card,.empty-card,.timer-card,.live-rep-panel,.feedback-card,.angle-card,.session-card{background:#fff;border-color:var(--line);box-shadow:0 10px 28px rgba(23,40,60,.045)}
+.mode-card{background:#fff;border-color:var(--line);box-shadow:0 7px 22px rgba(23,40,60,.035)}
+.mode-card.selected,.mode-card:hover{border-color:#8dc9bf;box-shadow:0 0 0 3px rgba(17,141,135,.11)}
+.section-kicker,.eyebrow,.card-label,.card-kicker{color:var(--green-deep)!important}
+.mode-icon,.card-icon,.coach-promo-icon,.coach-avatar,.summary-icon,.tip-icon,.new-chat-button{background:var(--accent-soft)!important;color:var(--teal)!important;border-color:#cce8e3!important}
+.current-posture,.meditation-note,.tracking-message,.coach-safety,.coach-promo-copy{background:#eef7f3;color:#46665f;border-color:#dcece5}
+.primary-button,.primary-link,.start-button,.download-button,.coach-nav-link,.composer button{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important;box-shadow:none}
+.primary-button:hover,.primary-link:hover,.start-button:hover,.download-button:hover,.coach-nav-link:hover,.composer button:hover{background:var(--accent-hover)!important;color:#fff!important}
+.stop-button,.signout-button,.edit-button,.back-link,.back-home,.history-report-link,.report-link{border-color:#e3e4dd;color:#566579}
+.start-button:disabled,.primary-button:disabled{opacity:.58}
+.live-pill,.live-badge,.secure-label{background:var(--accent-soft)!important;color:#176d68!important}
+.round-count strong,.duration-display,.timer-value,.report-score,.posture-score{color:var(--teal)}
+.progress-track span,.timer-track span,.progress-bar span{background:var(--accent)!important}
+.progress-track,.timer-track,.progress-bar{background:#e5ede9}
+input:not([type=checkbox]),select,textarea{border-color:#dfe2dc}
+input:not([type=checkbox]):focus,select:focus,textarea:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(17,141,135,.14);outline:none}
+table thead th{background:#f0f6ee;color:var(--green-deep);border-color:#e0e9db}
+table td,table th{border-color:#e8e7df}
+.history-table tr:nth-child(even),.chat-markdown-table tbody tr:nth-child(even){background:#fafcf9}
+.check-item,.metric-card{border-color:#e2e8df}
+.camera-message{background:#fbfaf6;color:#667484}
+.camera-message>span{color:var(--teal)}
+.camera-live-badge{background:rgba(23,40,60,.82);color:#fff}
+.coach-header .brand-mark{width:42px;height:42px}
+@media(max-width:680px){.topbar,.report-header,.report-nav{background:#fff}}
+
+/* Activity-specific color accents. Layout and session logic stay unchanged. */
+body.mode-workout,body[data-tracking-mode="workout"]{--page:#f7f7fb;--ink:#171d3b;--muted:#68718a;--line:#e4e5ee;--accent:#5149c9;--accent-hover:#4038ad;--accent-soft:#eeedfb;--teal:#5149c9;--green:#648a35;--green-deep:#557b2e;--pale:#f0effb}
+body.mode-meditation,body[data-tracking-mode="meditation"]{--page:#f6f7f4;--ink:#171d3b;--muted:#667486;--line:#e1e7e3;--accent:#118d87;--accent-hover:#08736e;--accent-soft:#e8f5f2;--teal:#118d87;--green:#648a35;--green-deep:#557b2e;--pale:#eef7f3}
+body.mode-yoga,body[data-tracking-mode="yoga"]{--page:#f6f5f0;--ink:#171d3b;--muted:#66748a;--line:#e5e6df;--accent:#648a35;--accent-hover:#52752c;--accent-soft:#eff5e8;--teal:#648a35;--green:#648a35;--green-deep:#557b2e;--pale:#eff5e8}
+body.mode-workout .primary-button,body.mode-workout .primary-link,body.mode-workout .start-button,body.mode-workout .download-button,body.mode-workout .composer button,body[data-tracking-mode="workout"] .primary-button,body[data-tracking-mode="workout"] .start-button{background:#5149c9!important;border-color:#5149c9!important}
+body.mode-workout .primary-button:hover,body.mode-workout .start-button:hover,body[data-tracking-mode="workout"] .start-button:hover{background:#4038ad!important}
+body.mode-meditation .primary-button,body.mode-meditation .primary-link,body.mode-meditation .start-button,body.mode-meditation .download-button,body.mode-meditation .composer button,body[data-tracking-mode="meditation"] .primary-button,body[data-tracking-mode="meditation"] .start-button{background:#118d87!important;border-color:#118d87!important}
+body.mode-yoga .primary-button,body.mode-yoga .primary-link,body.mode-yoga .start-button,body.mode-yoga .download-button,body.mode-yoga .composer button,body[data-tracking-mode="yoga"] .primary-button,body[data-tracking-mode="yoga"] .start-button{background:#648a35!important;border-color:#648a35!important}
+body.mode-yoga .mode-card.selected,body.mode-yoga .mode-card:hover{border-color:#9fbd7c;box-shadow:0 0 0 3px rgba(100,138,53,.12)}
+body.mode-workout .mode-card.selected,body.mode-workout .mode-card:hover{border-color:#a6a1e5;box-shadow:0 0 0 3px rgba(81,73,201,.11)}
+body.mode-meditation .mode-card.selected,body.mode-meditation .mode-card:hover{border-color:#8dc9bf;box-shadow:0 0 0 3px rgba(17,141,135,.11)}
+body.mode-yoga table thead th{background:#f0f6ee;color:#557b2e}
+body.mode-yoga .step-number,body.mode-yoga .current-posture{background:#eff5e8;color:#557b2e}
+body.mode-yoga .progress-track span,body.mode-yoga .timer-track span,body.mode-yoga .progress-bar span,body[data-tracking-mode="yoga"] .progress-track span{background:#648a35!important}
+body.mode-workout .progress-track span,body.mode-workout .timer-track span,body.mode-workout .progress-bar span{background:#5149c9!important}
+body.mode-meditation .progress-track span,body.mode-meditation .timer-track span,body.mode-meditation .progress-bar span,body[data-tracking-mode="meditation"] .timer-track span{background:#118d87!important}
+
+body.mode-workout .workout-mode .mode-icon,body.mode-workout .workout-icon{background:#eeedfb!important;color:#5149c9!important;border-color:#dcdaf5!important}
+body.mode-meditation .meditation-mode .mode-icon,body.mode-meditation .meditation-icon{background:#e8f5f2!important;color:#118d87!important;border-color:#cce8e3!important}
+body.mode-yoga .yoga-mode .mode-icon,body.mode-yoga .yoga-icon{background:#eff5e8!important;color:#648a35!important;border-color:#dbe8cf!important}
+
+/* Softer activity accents: muted colors with clear white-on-button contrast. */
+body.mode-workout,body[data-tracking-mode="workout"]{--accent:#68648c;--accent-hover:#5d597f;--accent-soft:#f0eff6;--teal:#68648c;--green:#78886c;--green-deep:#5e7057;--pale:#f0eff6}
+body.mode-meditation,body[data-tracking-mode="meditation"]{--accent:#4e7975;--accent-hover:#426a66;--accent-soft:#edf4f2;--teal:#4e7975;--green:#78886c;--green-deep:#5e7057;--pale:#edf4f2}
+body.mode-yoga,body[data-tracking-mode="yoga"]{--accent:#61794f;--accent-hover:#536844;--accent-soft:#f0f3eb;--teal:#61794f;--green:#718464;--green-deep:#5e7057;--pale:#f0f3eb}
+body.mode-workout .primary-button,body.mode-workout .primary-link,body.mode-workout .start-button,body.mode-workout .download-button,body.mode-workout .composer button,body[data-tracking-mode="workout"] .primary-button,body[data-tracking-mode="workout"] .start-button{background:#68648c!important;border-color:#68648c!important}
+body.mode-workout .primary-button:hover,body.mode-workout .start-button:hover,body[data-tracking-mode="workout"] .start-button:hover{background:#5d597f!important;border-color:#5d597f!important}
+body.mode-meditation .primary-button,body.mode-meditation .primary-link,body.mode-meditation .start-button,body.mode-meditation .download-button,body.mode-meditation .composer button,body[data-tracking-mode="meditation"] .primary-button,body[data-tracking-mode="meditation"] .start-button{background:#4e7975!important;border-color:#4e7975!important}
+body.mode-yoga .primary-button,body.mode-yoga .primary-link,body.mode-yoga .start-button,body.mode-yoga .download-button,body.mode-yoga .composer button,body[data-tracking-mode="yoga"] .primary-button,body[data-tracking-mode="yoga"] .start-button{background:#61794f!important;border-color:#61794f!important}
+body.mode-yoga .primary-button:hover,body.mode-yoga .start-button:hover,body[data-tracking-mode="yoga"] .start-button:hover{background:#536844!important;border-color:#536844!important}
+body.mode-workout .progress-track span,body.mode-workout .timer-track span,body.mode-workout .progress-bar span{background:#68648c!important}
+body.mode-meditation .progress-track span,body.mode-meditation .timer-track span,body.mode-meditation .progress-bar span,body[data-tracking-mode="meditation"] .timer-track span{background:#4e7975!important}
+body.mode-yoga .progress-track span,body.mode-yoga .timer-track span,body.mode-yoga .progress-bar span,body[data-tracking-mode="yoga"] .progress-track span{background:#61794f!important}
+body.mode-workout .workout-mode .mode-icon,body.mode-workout .workout-icon{background:#f0eff6!important;color:#68648c!important;border-color:#e3e1ed!important}
+body.mode-meditation .meditation-mode .mode-icon,body.mode-meditation .meditation-icon{background:#edf4f2!important;color:#4e7975!important;border-color:#dce9e6!important}
+body.mode-yoga .yoga-mode .mode-icon,body.mode-yoga .yoga-icon{background:#f0f3eb!important;color:#61794f!important;border-color:#e1e8d9!important}
+body.mode-workout .mode-card.selected,body.mode-workout .mode-card:hover{border-color:#b7b4cb;box-shadow:0 0 0 3px rgba(104,100,140,.09)}
+body.mode-meditation .mode-card.selected,body.mode-meditation .mode-card:hover{border-color:#a9c1bd;box-shadow:0 0 0 3px rgba(78,121,117,.09)}
+body.mode-yoga .mode-card.selected,body.mode-yoga .mode-card:hover{border-color:#b6c5a8;box-shadow:0 0 0 3px rgba(97,121,79,.09)}

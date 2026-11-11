@@ -1,0 +1,32 @@
+/* Shared FitFlow Motion light navy, teal, and leaf-green theme for app pages. */
+:root{--ink:#17283c;--muted:#657386;--soft-muted:#8390a0;--line:#e4e5df;--green:#648b3e;--green-deep:#557b2e;--teal:#118d87;--accent:#087f7b;--accent-hover:#066e6a;--accent-soft:#e9f5f2;--pale:#f1f6eb;--page:#f8f8f4}
+body:not(.login-page){background:var(--page);color:var(--ink)}
+.topbar,.report-header,.report-nav,.coach-header,.dashboard-page .site-header{background:#fff;border-color:var(--line);box-shadow:0 4px 18px rgba(23,40,60,.035)}
+.brand-mark,.dashboard-mark{color:transparent!important;font-size:0!important;background-color:transparent!important;background-image:url("/static/images/fitflow-motion-mark.svg")!important;background-position:center!important;background-repeat:no-repeat!important;background-size:contain!important;border-radius:0!important;box-shadow:none!important}
+.brand strong,.dashboard-brand b{color:var(--teal)!important}
+.user-chip,.profile-avatar{background:var(--accent-soft)!important;color:#176d68!important;border-color:#cce8e3!important}
+.content-card,.report-card,.metric-card,.summary-card,.setup-card,.plan-summary,.configure-card,.insight-card,.sequence-card,.conversation-panel,.chat-panel,.coach-promo,.tip-card,.coach-safety,.history-card,.empty-card,.timer-card,.live-rep-panel,.feedback-card,.angle-card,.session-card{background:#fff;border-color:var(--line);box-shadow:0 10px 28px rgba(23,40,60,.045)}
+.mode-card{background:#fff;border-color:var(--line);box-shadow:0 7px 22px rgba(23,40,60,.035)}
+.mode-card.selected,.mode-card:hover{border-color:#8dc9bf;box-shadow:0 0 0 3px rgba(17,141,135,.11)}
+.section-kicker,.eyebrow,.card-label,.card-kicker{color:var(--green-deep)!important}
+.mode-icon,.card-icon,.coach-promo-icon,.coach-avatar,.summary-icon,.tip-icon,.new-chat-button{background:var(--accent-soft)!important;color:var(--teal)!important;border-color:#cce8e3!important}
+.current-posture,.meditation-note,.tracking-message,.coach-safety,.coach-promo-copy{background:#eef7f3;color:#46665f;border-color:#dcece5}
+.primary-button,.primary-link,.start-button,.download-button,.coach-nav-link,.composer button{background:var(--accent)!important;color:#fff!important;border-color:var(--accent)!important;box-shadow:none}
+.primary-button:hover,.primary-link:hover,.start-button:hover,.download-button:hover,.coach-nav-link:hover,.composer button:hover{background:var(--accent-hover)!important;color:#fff!important}
+.stop-button,.signout-button,.edit-button,.back-link,.back-home,.history-report-link,.report-link{border-color:#e3e4dd;color:#566579}
+.start-button:disabled,.primary-button:disabled{opacity:.58}
+.live-pill,.live-badge,.secure-label{background:var(--accent-soft)!important;color:#176d68!important}
+.round-count strong,.duration-display,.timer-value,.report-score,.posture-score{color:var(--teal)}
+.progress-track span,.timer-track span,.progress-bar span{background:var(--accent)!important}
+.progress-track,.timer-track,.progress-bar{background:#e5ede9}
+input:not([type=checkbox]),select,textarea{border-color:#dfe2dc}
+input:not([type=checkbox]):focus,select:focus,textarea:focus{border-color:var(--teal);box-shadow:0 0 0 3px rgba(17,141,135,.14);outline:none}
+table thead th{background:#f0f6ee;color:var(--green-deep);border-color:#e0e9db}
+table td,table th{border-color:#e8e7df}
+.history-table tr:nth-child(even),.chat-markdown-table tbody tr:nth-child(even){background:#fafcf9}
+.check-item,.metric-card{border-color:#e2e8df}
+.camera-message{background:#fbfaf6;color:#667484}
+.camera-message>span{color:var(--teal)}
+.camera-live-badge{background:rgba(23,40,60,.82);color:#fff}
+.coach-header .brand-mark{width:42px;height:42px}
+@media(max-width:680px){.topbar,.report-header,.report-nav{background:#fff}}

@@ -1,0 +1,310 @@
+(() => {
+  const video = document.getElementById("camera-preview");
+  const overlay = document.getElementById("pose-overlay");
+  const startButton = document.getElementById("camera-start");
+  const stopButton = document.getElementById("camera-stop");
+  const message = document.getElementById("camera-message");
+  const status = document.getElementById("camera-status");
+  const trackingMessage = document.getElementById("tracking-message");
+  const saveStatus = document.getElementById("workout-save-status");
+  const voice = window.fitflowVoice;
+  const mode = document.body.dataset.trackingMode;
+  const serverVoiceEnabled = document.body.dataset.groqVoiceEnabled === "true" || mode === "meditation";
+  const announceFallback = (...args) => {
+    if (!serverVoiceEnabled) voice?.announce(...args);
+  };
+  if (!video || !overlay || !startButton || !stopButton || !message || !status || !trackingMessage) return;
+
+  const context = overlay.getContext("2d");
+  const capture = document.createElement("canvas");
+  const captureContext = capture.getContext("2d", { willReadFrequently: false });
+  const connections = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[24,26],[25,27],[26,28],[27,29],[28,30],[29,31],[30,32],[27,31],[28,32]];
+  let stream = null;
+  let socket = null;
+  let framePending = false;
+  let lastFrameAt = 0;
+  let timerStartedAt = null;
+  let timerHandle = null;
+  let meditationSaved = false;
+
+  const saveCompletedMeditation = async () => {
+    if (meditationSaved) return;
+    meditationSaved = true;
+    try {
+      const response = await fetch("/meditation/complete", {
+        method: "POST",
+        headers: { "X-Requested-With": "XMLHttpRequest" },
+        credentials: "same-origin",
+      });
+      if (!response.ok) throw new Error("Could not save meditation history.");
+      const result = await response.json();
+      if (!result.saved) throw new Error(result.error || "Could not save meditation history.");
+      const caption = document.getElementById("timer-caption");
+      if (caption) caption.textContent = "Meditation complete · saved to your history.";
+    } catch (error) {
+      meditationSaved = false;
+      const caption = document.getElementById("timer-caption");
+      if (caption) caption.textContent = "Meditation complete, but history could not be saved. Return to the dashboard and try again.";
+      console.error("Meditation history save failed:", error);
+    }
+  };
+
+  const drawPose = (landmarks) => {
+    context.clearRect(0, 0, overlay.width, overlay.height);
+    if (!landmarks?.length) return;
+    context.lineWidth = Math.max(3, overlay.width / 180);
+    context.strokeStyle = "#31d158";
+    for (const [a, b] of connections) {
+      if ((landmarks[a]?.visibility ?? 0) < 0.55 || (landmarks[b]?.visibility ?? 0) < 0.55) continue;
+      context.beginPath();
+      context.moveTo(landmarks[a].x * overlay.width, landmarks[a].y * overlay.height);
+      context.lineTo(landmarks[b].x * overlay.width, landmarks[b].y * overlay.height);
+      context.stroke();
+    }
+    context.fillStyle = "#2563eb";
+    for (const point of landmarks) {
+      if ((point.visibility ?? 0) < 0.55) continue;
+      context.beginPath();
+      context.arc(point.x * overlay.width, point.y * overlay.height, Math.max(4, overlay.width / 110), 0, Math.PI * 2);
+      context.fill();
+    }
+  };
+
+  const updateMeditationTimer = () => {
+    if (mode !== "meditation" || timerStartedAt === null) return;
+    const totalMs = Number(document.body.dataset.sessionDuration) * 60_000;
+    const elapsedMs = Date.now() - timerStartedAt;
+    const remainingMs = Math.max(0, totalMs - elapsedMs);
+    const seconds = Math.ceil(remainingMs / 1000);
+    const timer = document.getElementById("meditation-timer");
+    const progress = document.getElementById("meditation-progress");
+    const caption = document.getElementById("timer-caption");
+    if (timer) timer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+    if (progress) progress.style.width = `${Math.min(100, (elapsedMs / totalMs) * 100)}%`;
+    if (caption) caption.textContent = `Meditation in progress · ${Math.floor(elapsedMs / 1000)} seconds elapsed`;
+    if (remainingMs <= 0) {
+      window.clearInterval(timerHandle);
+      timerHandle = null;
+      if (caption) caption.textContent = "Meditation complete.";
+      trackingMessage.textContent = "Your meditation time is complete. Take a moment before you finish.";
+      status.textContent = "Meditation complete";
+      socket?.emit("coach_event", { event: "meditation_completed" });
+      announceFallback("Your meditation is complete. Take a moment before you continue.", { priority: true, calm: true });
+      saveCompletedMeditation();
+    }
+  };
+
+  const handleTracking = (result) => {
+    if (!result) return;
+    if (result.error) {
+      status.textContent = result.error;
+      trackingMessage.textContent = result.error;
+      return;
+    }
+    drawPose(result.landmarks);
+    trackingMessage.textContent = result.message || (result.pose_detected ? "Pose detected." : "Move into view.");
+
+    if (mode === "workout") {
+      const reps = document.getElementById("live-reps");
+      const sets = document.getElementById("live-sets");
+      if (reps && result.reps !== undefined) reps.textContent = result.reps;
+      if (sets && result.sets_done !== undefined) sets.textContent = `${result.sets_done} / ${result.target_sets}`;
+      const progressFill = document.getElementById("set-progress-fill");
+      if (progressFill && result.sets_done !== undefined) {
+        progressFill.style.width = `${Math.min(100, (result.sets_done / Math.max(1, result.target_sets)) * 100)}%`;
+      }
+      status.textContent = result.pose_detected ? "Pose tracking is live" : "Looking for your pose…";
+      if (result.set_saved && saveStatus) {
+        saveStatus.textContent = `Set ${result.sets_saved_through} saved to your workout history.`;
+        announceFallback(`Great work. Set ${result.sets_saved_through} is complete. Take a short breath, then continue.`, { priority: true });
+      } else if (result.history_save_error && saveStatus) {
+        saveStatus.textContent = "A completed set could not be saved yet. It will retry automatically; check the Flask terminal if this continues.";
+      }
+      if (result.pose_detected && result.message) {
+        announceFallback(result.message, { key: `workout:${result.message}`, requiredSamples: 3, cooldownMs: 15_000 });
+      } else if (!result.pose_detected && result.message) {
+        announceFallback(result.message, { key: `workout:${result.message}`, requiredSamples: 5, cooldownMs: 20_000 });
+      }
+    } else if (mode === "meditation") {
+      status.textContent = result.posture?.ready ? "Seated posture ready" : result.pose_detected ? "Checking seated posture…" : "Looking for your pose…";
+      if (result.posture?.ready && timerStartedAt === null) {
+        timerStartedAt = Date.now();
+        trackingMessage.textContent = "Posture is ready. Your meditation timer has started.";
+        socket?.emit("coach_event", { event: "meditation_ready" });
+        announceFallback("Your seated posture is ready. Begin with a slow, easy breath.", { priority: true, calm: true });
+        timerHandle = window.setInterval(updateMeditationTimer, 250);
+      } else if (!result.posture?.ready && result.message) {
+        announceFallback(result.message, { key: `meditation:${result.message}`, requiredSamples: 3, cooldownMs: 30_000, calm: true });
+      }
+    } else if (mode === "yoga") {
+      const yoga = result.yoga || {};
+      const step = document.getElementById("yoga-step");
+      const name = document.getElementById("yoga-posture-name");
+      const cue = document.getElementById("yoga-cue");
+      const rounds = document.getElementById("yoga-rounds");
+      const progressLabel = document.getElementById("yoga-progress-label");
+      const progress = document.getElementById("yoga-progress");
+      const hold = document.getElementById("yoga-hold");
+      const list = document.getElementById("sequence-list");
+      const saveStatus = document.getElementById("yoga-save-status");
+      const sequenceCompleted = Boolean(yoga.sequence_completed || yoga.round_completed);
+      if (step) step.textContent = sequenceCompleted ? "SEQUENCE COMPLETE · 12 OF 12" : `NEXT · STEP ${yoga.step || 1} OF 12`;
+      if (name) name.textContent = sequenceCompleted ? "Surya Namaskar complete" : (yoga.step_label || yoga.step_name || "Pranamasana");
+      if (cue) cue.textContent = sequenceCompleted ? "You completed all 12 postures. Take a comfortable breath." : (yoga.cue || "Move into the first posture when you are ready.");
+      if (rounds && yoga.rounds_completed !== undefined) rounds.textContent = yoga.rounds_completed;
+      const completed = sequenceCompleted ? 12 : Math.max(0, (yoga.step || 1) - 1);
+      if (progressLabel) progressLabel.textContent = `${completed} / 12`;
+      if (progress) progress.style.width = `${(completed / 12) * 100}%`;
+      if (hold) hold.textContent = `${Number(yoga.stable_seconds || 0).toFixed(1)} / ${Number(yoga.hold_seconds || 0.75).toFixed(1)} sec`;
+      if (list) list.querySelectorAll("[data-step]").forEach((item) => {
+        const itemStep = Number(item.dataset.step);
+        item.classList.toggle("active", itemStep === Number(yoga.step || 1) && !sequenceCompleted);
+        item.classList.toggle("complete", itemStep < Number(yoga.step || 1) || sequenceCompleted);
+      });
+      const metrics = yoga.metrics || {};
+      const elbows = document.getElementById("yoga-elbows");
+      const elbowLabel = document.getElementById("yoga-elbows-label");
+      const hips = document.getElementById("yoga-hips");
+      const knees = document.getElementById("yoga-knees");
+      const viewSide = document.getElementById("yoga-view-side");
+      const showAngle = (...values) => {
+        const visibleValues = values.filter(Number.isFinite);
+        return visibleValues.length
+          ? `${Math.round(visibleValues.reduce((total, value) => total + value, 0) / visibleValues.length)}°`
+          : "—";
+      };
+      if (viewSide) viewSide.textContent = yoga.both_sides_visible
+        ? "Using both visible sides"
+        : yoga.active_side
+          ? `Using clearer ${yoga.active_side} side`
+          : "Waiting for visible landmarks";
+      const foldPosture = [3, 10].includes(Number(yoga.step));
+      if (elbowLabel) elbowLabel.textContent = foldPosture ? "Torso lean" : "Elbows";
+      if (elbows) elbows.textContent = foldPosture
+        ? (Number.isFinite(metrics.signed_torso_lean)
+          ? `${Math.abs(Math.round(metrics.signed_torso_lean))}° ${metrics.signed_torso_lean >= 0 ? "forward" : "back"}`
+          : "—")
+        : showAngle(metrics.left_elbow, metrics.right_elbow);
+      if (hips) hips.textContent = showAngle(metrics.left_hip, metrics.right_hip);
+      if (knees) knees.textContent = showAngle(metrics.left_knee, metrics.right_knee);
+      status.textContent = sequenceCompleted ? "All 12 postures complete" : !result.pose_detected ? "Looking for your full-body pose…" : yoga.awaiting_transition ? "Move into the next posture to start its hold" : yoga.pose_matched ? "Posture recognized · hold steadily" : "Checking the current posture…";
+      if (yoga.round_completed) {
+        trackingMessage.textContent = yoga.round_saved
+          ? "Full round complete and saved to Yoga History. Take a comfortable breath before continuing."
+          : yoga.history_save_error
+            ? "Round complete, but it could not be saved. Check your connection before leaving."
+            : "Full round complete. Take a comfortable breath before continuing.";
+        if (saveStatus) saveStatus.textContent = yoga.round_saved ? "Your completed round is saved to Yoga History." : "Saving the completed round…";
+        if (yoga.round_saved) announceFallback("Excellent work. You completed one full Surya Namaskar round. Take a comfortable breath.", { priority: true, calm: true });
+      } else if (sequenceCompleted) {
+        trackingMessage.textContent = "Your Surya Namaskar sequence is complete. Take a comfortable breath before ending the session.";
+        if (saveStatus && yoga.round_saved) saveStatus.textContent = "Your completed round is saved to Yoga History.";
+      } else if (yoga.step_advanced) {
+        trackingMessage.textContent = `Posture ${yoga.completed_step} recognized. ${yoga.cue || "Move smoothly into the next posture."}`;
+        announceFallback(yoga.cue || "Good. Move smoothly into the next posture.", { priority: true, calm: true });
+      } else {
+        trackingMessage.textContent = result.message || "Move into the posture shown on the left.";
+        if (result.message && !yoga.pose_matched) announceFallback(result.message, { key: `yoga:${yoga.step}:${result.message}`, requiredSamples: 4, cooldownMs: 20_000, calm: true });
+      }
+    }
+  };
+
+  const sendFrames = () => {
+    if (!stream || !socket?.connected) return;
+    const now = performance.now();
+    if (!framePending && now - lastFrameAt >= 120 && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      lastFrameAt = now;
+      const width = Math.min(480, video.videoWidth);
+      const height = Math.max(1, Math.round(video.videoHeight * width / video.videoWidth));
+      capture.width = width;
+      capture.height = height;
+      captureContext.drawImage(video, 0, 0, width, height);
+      framePending = true;
+      socket.emit("video_frame", { frame: capture.toDataURL("image/jpeg", 0.62) }, (result) => {
+        framePending = false;
+        handleTracking(result);
+      });
+    }
+    if (stream) window.requestAnimationFrame(sendFrames);
+  };
+
+  const stopCamera = () => {
+    voice?.cancel();
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+    stream = null;
+    socket?.disconnect();
+    socket = null;
+    framePending = false;
+    context.clearRect(0, 0, overlay.width, overlay.height);
+    video.srcObject = null;
+    message.hidden = false;
+    startButton.disabled = false;
+    stopButton.disabled = true;
+    status.textContent = "Camera is off";
+  };
+
+  startButton.addEventListener("click", async () => {
+    startButton.disabled = true;
+    if (!serverVoiceEnabled && !voice?.available) {
+      status.textContent = "Voice output is not supported by this browser.";
+    } else if (!serverVoiceEnabled) {
+      voice.announce(mode === "meditation" ? "Starting your meditation session." : mode === "yoga" ? "Starting your Surya Namaskar session. Follow each posture at a comfortable pace." : "Starting your workout session.", { priority: true, calm: mode !== "workout" });
+    }
+    status.textContent = "Requesting camera access…";
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access is unavailable in this browser.");
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
+        audio: false,
+      });
+      video.srcObject = stream;
+      await video.play();
+      overlay.width = video.videoWidth;
+      overlay.height = video.videoHeight;
+      message.hidden = true;
+      stopButton.disabled = false;
+      status.textContent = "Connecting to pose tracking…";
+      if (typeof window.io !== "function") throw new Error("The live connection library did not load. Check your internet connection and refresh.");
+      socket = window.io({ transports: ["websocket", "polling"] });
+      socket.on("connect", () => {
+        status.textContent = "Pose tracker connected";
+        if (mode === "workout") socket.emit("coach_event", { event: "workout_started" });
+        if (mode === "yoga") socket.emit("coach_event", { event: "yoga_started" });
+        window.requestAnimationFrame(sendFrames);
+      });
+      socket.on("coach_voice", (payload) => {
+        if (payload?.text) {
+          if (serverVoiceEnabled && voice?.playServerAudio) voice.playServerAudio(payload.audio, payload.text, payload.content_type);
+          else voice?.announce(payload.text, { priority: true, calm: mode === "meditation" });
+        }
+      });
+      socket.on("connect_error", (error) => {
+        status.textContent = "Could not connect to pose tracking. Restart the app and try again.";
+        console.error("Pose tracking connection error:", error);
+      });
+      socket.on("disconnect", () => {
+        framePending = false;
+        if (stream) status.textContent = "Pose tracking disconnected";
+      });
+    } catch (error) {
+      if (stream) stream.getTracks().forEach((track) => track.stop());
+      stream = null;
+      video.srcObject = null;
+      message.hidden = false;
+      stopButton.disabled = true;
+      startButton.disabled = false;
+      status.textContent = error.name === "NotAllowedError"
+        ? "Camera permission denied. Allow camera access in browser site settings and try again."
+        : error.message || "Could not start camera. Check it is connected and not in use by another app.";
+      console.error("Camera/tracking error:", error);
+    }
+  });
+
+  stopButton.addEventListener("click", stopCamera);
+  window.addEventListener("pagehide", () => {
+    if (stream) stream.getTracks().forEach((track) => track.stop());
+    socket?.disconnect();
+  });
+})();
+
+

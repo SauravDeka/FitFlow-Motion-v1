@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meditation report | FitFlow Motion</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/meditation_report.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
+</head>
+<body>
+  <header class="report-nav">
+    <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">F</span><span>FitFlow <strong>Motion</strong></span></a>
+    <div class="nav-actions"><a href="{{ url_for('web.dashboard') }}">← Meditation history</a><a class="download-button" href="{{ url_for('web.download_meditation_report', report_id=report['id']) }}">Download PDF ↓</a></div>
+  </header>
+  <main class="report-shell">
+    {% set details = report.get('details') or {} %}
+    {% set active = details.get('active_seconds', report['duration_minutes'] * 60) %}
+    <section class="report-heading"><div><p class="eyebrow">YOUR PRACTICE</p><h1>Meditation report</h1><p class="meta">{{ report['session_time'] or 'Session date unavailable' }} · {{ report['duration_minutes'] }} minute plan · {{ report['music'] }}</p></div></section>
+    <section class="metric-grid" aria-label="Session summary">
+      <article class="metric-card"><span>Session time</span><strong>{{ '%02d:%02d'|format((active|int // 60), (active|int % 60)) }}</strong><small>Timer duration</small></article>
+      <article class="metric-card"><span>Camera tracking coverage</span><strong>{% if details.get('tracking_coverage_percent') is not none %}{{ '%.0f'|format(details.get('tracking_coverage_percent')) }}%{% else %}—{% endif %}</strong><small>Time posture could be assessed</small></article>
+      <article class="metric-card"><span>Posture consistency estimate</span><strong>{% if details.get('posture_consistency_percent') is not none %}{{ '%.0f'|format(details.get('posture_consistency_percent')) }}%{% else %}Not enough data{% endif %}</strong><small>Visible seated-posture checks only</small></article>
+    </section>
+    <section class="report-card"><div class="section-heading"><div><p class="eyebrow">DURING THE SESSION</p><h2>Observable posture checks</h2></div><span class="section-note">Camera-based estimates</span></div>
+      {% if details.get('checks') %}
+      <div class="table-wrap"><table><thead><tr><th>Check</th><th>Time in ready range</th><th>Needs adjustment</th><th>Consistency</th></tr></thead><tbody>
+        {% for check in details.get('checks', []) %}<tr><th>{{ check.get('label', 'Posture check') }}</th><td>{{ '%.1f'|format(check.get('good_seconds', 0)) }} sec</td><td>{{ '%.1f'|format(check.get('adjustment_seconds', 0)) }} sec</td><td>{% if check.get('consistency_percent') is not none %}{{ '%.0f'|format(check.get('consistency_percent')) }}%{% else %}—{% endif %}</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% else %}<p class="empty-state">No detailed posture samples were saved for this session.</p>{% endif %}
+    </section>
+    <section class="report-card"><div class="section-heading"><div><p class="eyebrow">REVIEW</p><h2>Moments to review</h2></div><span class="section-note">Sustained periods only</span></div>
+      {% if details.get('timeline') %}<div class="timeline-list">{% for item in details.get('timeline', []) %}<article class="timeline-row {{ item.get('status') }}"><span class="timeline-time">{{ '%02d:%02d'|format((item.get('start_seconds', 0)|int // 60), (item.get('start_seconds', 0)|int % 60)) }} – {{ '%02d:%02d'|format((item.get('end_seconds', 0)|int // 60), (item.get('end_seconds', 0)|int % 60)) }}</span><div class="timeline-description">{% if item.get('status') == 'adjustment' %}<strong>Posture adjustment</strong>{% if item.get('reasons') %}<ul>{% for reason in item.get('reasons') %}<li>{{ reason }}</li>{% endfor %}</ul>{% else %}<p>One or more posture checks were outside the ready range; this report cannot identify which one for this interval.</p>{% endif %}{% else %}<strong>Pose could not be assessed by the camera.</strong><p>Move back into view and make sure your face and shoulders are visible.</p>{% endif %}</div></article>{% endfor %}</div>
+      {% else %}<p class="empty-state">No sustained adjustment or camera visibility intervals were recorded.</p>{% endif %}
+    </section>
+    <aside class="report-note"><strong>How to read this report</strong><p>{{ details.get('note', "Camera-based estimates of visible seated posture only; not a measure of mindfulness or meditation quality.") }} Tracking coverage is shown separately, so unclear camera frames are not treated as poor posture.</p></aside>
+  </main>
+</body>
+</html>
+
+

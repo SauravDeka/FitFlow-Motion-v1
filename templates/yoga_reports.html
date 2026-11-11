@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yoga Tracking Reports | FitFlow Motion</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/yoga_report.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
+</head>
+<body>
+  <div class="report-shell">
+    <header class="report-header">
+      <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">F</span><span>FitFlow <strong>Motion</strong></span></a>
+      <nav><a href="{{ url_for('web.dashboard') }}">Yoga history</a><span>{{ session["username"] }}</span></nav>
+    </header>
+    <main>
+      <div class="page-heading"><div><p class="eyebrow">YOUR PRACTICE</p><h1>Surya Namaskar reports</h1><p>Review the tracked posture checks for each completed round.</p></div><a class="back-link" href="{{ url_for('web.dashboard') }}">← Back to dashboard</a></div>
+      {% if reports %}
+        <div class="report-list">
+          {% for item in reports %}
+          <article class="report-card">
+            <div><p class="eyebrow">{{ item["sequence_name"] }}</p><h2>{{ item["session_time"] }}</h2><p>{{ item["completed_postures"] }} of 12 postures · {{ "%.1f"|format(item["duration_seconds"]) }} seconds</p></div>
+            <div class="report-card-stats"><span><strong>{{ ("%.0f"|format(item["estimate_percent"])) ~ "%" if item["estimate_percent"] is not none else "—" }}</strong><small>estimated checks met</small></span><span><strong>{{ "%.0f"|format(item["tracking_coverage"]) }}%</strong><small>camera check coverage</small></span></div>
+            <a class="primary-link" href="{{ url_for('web.yoga_report_view', report_id=item['id']) }}">View report <span aria-hidden="true">→</span></a>
+          </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <section class="empty-card"><span aria-hidden="true">✧</span><h2>No completed-round reports yet</h2><p>After you complete all 12 postures, your report will be saved here automatically.</p><a class="primary-link" href="{{ url_for('web.dashboard') }}">Back to Yoga setup <span aria-hidden="true">→</span></a></section>
+      {% endif %}
+    </main>
+    <footer>FITFLOW MOTION <span>Camera-based estimates are for practice feedback only.</span></footer>
+  </div>
+</body>
+</html>
+
+

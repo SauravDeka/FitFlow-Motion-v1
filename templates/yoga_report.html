@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Surya Namaskar Report | FitFlow Motion</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/yoga_report.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
+</head>
+<body>
+  {% set details = report["details"] %}
+  <div class="report-shell">
+    <header class="report-header">
+      <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">F</span><span>FitFlow <strong>Motion</strong></span></a>
+      <nav><a href="{{ url_for('web.yoga_reports') }}">All reports</a><span>{{ session["username"] }}</span></nav>
+    </header>
+    <main>
+      <div class="page-heading"><div><p class="eyebrow">COMPLETED ROUND</p><h1>Surya Namaskar report</h1><p>{{ report["session_time"] }} · {{ "%.1f"|format(report["duration_seconds"]) }} seconds</p></div><div class="heading-actions"><a class="back-link" href="{{ url_for('web.yoga_reports') }}">← All reports</a><a class="download-button" href="{{ url_for('web.download_yoga_report', report_id=report['id']) }}">Download PDF <span aria-hidden="true">↓</span></a></div></div>
+      <section class="summary-grid" aria-label="Round summary">
+        <article class="summary-card"><span>Postures completed</span><strong>{{ report["completed_postures"] }} / 12</strong></article>
+        <article class="summary-card"><span>Estimated checks met</span><strong>{{ ("%.0f"|format(report["estimate_percent"])) ~ "%" if report["estimate_percent"] is not none else "Not enough data" }}</strong></article>
+        <article class="summary-card"><span>Tracking coverage</span><strong>{{ "%.0f"|format(report["tracking_coverage"]) }}%</strong></article>
+        <article class="summary-card"><span>Checks needing adjustment</span><strong>{{ details.get("checks_to_adjust", 0) }}</strong></article>
+      </section>
+      <section class="report-card posture-report" aria-labelledby="posture-title">
+        <div class="section-heading"><div><p class="eyebrow">POSTURE-BY-POSTURE</p><h2 id="posture-title">Tracking details</h2></div><span>Each hold is assessed from visible pose landmarks.</span></div>
+        {% for posture in details.get("postures", []) %}
+        <article class="posture-row">
+          <div class="posture-heading"><span class="step-number">{{ "%02d"|format(posture["number"]) }}</span><div><h3>{{ posture["label"] }}</h3><p>{{ posture["name"] }} · steady hold {{ "%.1f"|format(posture.get("hold_seconds", 0)) }} sec · {{ posture.get("stable_evidence_frames", 0) }} stable frames reviewed</p></div><strong class="posture-score">{{ (posture["estimate_percent"] ~ "%" if posture["estimate_percent"] is not none else "Limited data") }}</strong></div>
+          <div class="check-grid">
+            {% for check in posture.get("checks", []) %}
+            <div class="check-item check-{{ check.get('status', 'unavailable') }}"><span aria-hidden="true">{{ "✓" if check.get("status") == "met" else "•" if check.get("status") == "adjust" else "–" }}</span><span>{{ check.get("label", "Posture check") }}{% if check.get("target") %}<small>{{ check["target"] }}</small>{% endif %}{% if check.get("met_percent") is not none %}<small>Inside range in {{ check["met_percent"] }}% of stable samples</small>{% endif %}</span><strong>{{ "Met" if check.get("status") == "met" else "Adjust" if check.get("status") == "adjust" else "Not visible" }}</strong></div>
+            {% endfor %}
+          </div>
+          {% for limitation in posture.get("limitations", []) %}<p class="limitation">{{ limitation }}</p>{% endfor %}
+        </article>
+        {% endfor %}
+      </section>
+      <aside class="report-note"><strong>How to read this report</strong><p>“Estimated checks met” is the share of measurable checks that fell inside the app’s current posture rules. “Tracking coverage” shows how many checks the camera could assess. A dash means the landmarks were not clear enough to assess; it does not mean the posture was incorrect.</p><p>Each posture check is summarized across the stable frames during its hold. The app accepts either starting lunge leg automatically. These are camera-based estimates, not a medical form grade or expert validation.</p><p>For validation, compare reports from different people and camera views with an instructor’s labels (correct, needs adjustment, or not assessable). Use those comparisons to tune the app’s rules before describing scores as validated.</p>
+        {% for limitation in details.get("limitations", []) %}<p>{{ limitation }}</p>{% endfor %}
+      </aside>
+    </main>
+    <footer>FITFLOW MOTION <span>Use comfortable movement and stop if you feel pain.</span></footer>
+  </div>
+</body>
+</html>
+
+

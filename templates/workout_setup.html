@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Workout setup | FitFlow Motion</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/workout_setup.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
+</head>
+<body>
+  <div class="page-shell">
+    <header class="topbar">
+      <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">F</span>FitFlow <strong>Motion</strong></a>
+      <span class="user-chip">{{ session["username"] }}</span>
+    </header>
+    <main class="content">
+      <a class="back-link" href="{{ url_for('web.dashboard') }}">← Back to session choices</a>
+      <section class="intro"><p class="eyebrow">STRENGTH & MOVEMENT</p><h1>Build your workout</h1><p>Choose an exercise and set a plan that feels right for you.</p></section>
+      {% for message in get_flashed_messages() %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
+      <section class="setup-card">
+        <form method="post" class="setup-form">
+          <label for="exercise">Exercise</label>
+          <select id="exercise" name="exercise" required>
+            {% for exercise in exercises %}<option value="{{ exercise }}" {% if plan.exercise == exercise %}selected{% endif %}>{{ exercise }}</option>{% endfor %}
+          </select>
+          <div class="field-row">
+            <div><label for="sets">Sets</label><select id="sets" name="sets" required>{% for value in set_options %}<option value="{{ value }}" {% if plan.sets == value %}selected{% endif %}>{{ value }} sets</option>{% endfor %}</select></div>
+            <div><label for="reps">Reps per set</label><select id="reps" name="reps" required>{% for value in rep_options %}<option value="{{ value }}" {% if plan.reps == value %}selected{% endif %}>{{ value }} reps</option>{% endfor %}</select></div>
+          </div>
+          <aside class="plan-summary"><span class="summary-icon">↗</span><div><b>Your plan</b><p>{{ plan.sets }} sets · {{ plan.reps }} reps each</p></div></aside>
+          <button class="primary-button" type="submit">Save workout plan <span>→</span></button>
+        </form>
+      </section>
+      <p class="next-note">Live camera tracking and rep coaching will be connected after the setup screens.</p>
+    </main>
+  </div>
+</body>
+</html>
+
+

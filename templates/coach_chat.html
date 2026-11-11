@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="coach-chat-ready" content="{{ 'true' if groq_chat_ready else 'false' }}">
+  <title>Ask FitFlow Coach</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/coach_chat.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
+</head>
+<body class="{% if embedded %}coach-embedded{% endif %}" data-api-base="/coach/api">
+  <header class="coach-header">
+    <a class="brand" href="{{ url_for('web.dashboard') }}"><img class="brand-mark-image" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><span>FitFlow <strong>Motion</strong></span></a>
+    <div class="header-right"><span class="signed-in">{{ session['username'] }}</span><a class="back-home" href="{{ url_for('web.dashboard') }}">← Home</a></div>
+  </header>
+  <main class="coach-shell">
+    <aside class="conversation-panel" aria-label="Conversation history">
+      <div class="conversation-heading"><div><p class="eyebrow">YOUR COACH</p><h2>Conversations</h2></div><button id="new-chat" class="new-chat-button" type="button" aria-label="Start a new conversation">＋</button></div>
+      <button id="new-chat-mobile" class="new-chat-mobile" type="button">＋ New conversation</button>
+      <nav id="conversation-list" class="conversation-list" aria-label="Saved chats"></nav>
+      <div class="coach-safety"><strong>General wellness guidance</strong><p>FitFlow Coach is not a doctor or registered dietitian. For medical, allergy, or treatment questions, ask a qualified professional.</p></div>
+    </aside>
+    <section class="chat-panel" aria-label="Chat with FitFlow Coach">
+      <div class="chat-titlebar"><div class="coach-avatar" aria-hidden="true">✦</div><div><p class="eyebrow">FITFLOW COACH</p><h1>What can I help you with?</h1><p class="chat-subtitle">Ask about workouts, recovery, meals, or healthy habits.</p></div></div>
+      <div id="chat-messages" class="chat-messages" role="log" aria-live="polite" aria-relevant="additions text"></div>
+      <div id="chat-error" class="chat-error" role="alert" hidden></div>
+      <form id="chat-form" class="composer">
+        <label class="sr-only" for="chat-input">Message FitFlow Coach</label>
+        <textarea id="chat-input" rows="1" maxlength="2000" placeholder="Ask FitFlow Coach…" required></textarea>
+        <button id="send-message" type="submit" aria-label="Send message"><span>Send</span><b aria-hidden="true">↑</b></button>
+        <small>Enter to send · Shift + Enter for a new line</small>
+      </form>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='js/coach_chat.js') }}"></script>
+</body>
+</html>
+
+
