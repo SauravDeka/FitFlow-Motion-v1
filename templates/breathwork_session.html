@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Breathwork | FitFlow Motion</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/meditation_session.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/breathwork.css', v='breathing-seconds-10') }}">
+</head>
+<body class="breathwork-page" data-tracking-mode="meditation" data-session-duration="{{ plan.duration }}" data-groq-voice-enabled="{{ 'true' if groq_voice_enabled else 'false' }}">
+  {% if music_url %}<audio id="meditation-music" src="{{ music_url }}" preload="none" loop></audio>{% endif %}
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('web.dashboard') }}"><img class="brand-mark-image" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><span>FitFlow <strong>Motion</strong></span></a>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{{ url_for('web.dashboard') }}">Yoga &amp; Meditation</a><span>›</span><strong>Breathwork</strong></nav>
+    <div class="profile-chip"><span class="profile-avatar">{{ session["username"][0]|upper }}</span><span><strong>{{ session["username"] }}</strong><small>Breathwork session</small></span></div>
+  </header>
+  <div class="session-shell">
+    <main>
+      <section class="session-layout">
+        <aside class="configure-card">
+          <p class="eyebrow">YOUR SESSION</p><h2>Breathwork</h2>
+          <div class="config-field"><span>Duration</span><strong>{{ plan.duration }} minutes</strong></div>
+          <div class="config-field music-field"><span>Background music</span><strong>{{ plan.music }}</strong></div>
+
+          <section class="breathwork-viewfinder" aria-label="Live seated posture tracking">
+            <p class="eyebrow">YOUR POSTURE · LIVE CAMERA</p>
+            <div class="breathwork-camera-frame">
+              <video id="camera-preview" autoplay playsinline muted aria-label="Live camera preview"></video>
+              <canvas id="breathwork-pose-overlay" aria-hidden="true"></canvas>
+              <p id="breathwork-camera-placeholder">Your camera and body landmarks will appear here when you start.</p>
+            </div>
+          </section>
+          <fieldset class="breathwork-voice-options">
+            <legend>Sound options</legend>
+            <div class="breathing-sound-option">
+              <span id="breathing-sound-label">Breathing cues<small>Sound at each inhale and exhale</small></span>
+              <div class="breathing-sound-modes" role="group" aria-labelledby="breathing-sound-label">
+                <button type="button" data-breathing-sound="voice" aria-pressed="true">Voice</button>
+                <button type="button" data-breathing-sound="beep" aria-pressed="false">Beep</button>
+                <button type="button" data-breathing-sound="off" aria-pressed="false">Off</button>
+              </div>
+            </div>
+            <div class="voice-option-row"><span id="guidance-voice-enabled-label">Session voice<small>Updates and posture guidance</small></span><button id="guidance-voice-enabled" class="voice-icon-button" type="button" aria-pressed="true" aria-labelledby="guidance-voice-enabled-label" title="Mute voice">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4Z"/><path class="voice-on-mark" d="M15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14"/><path class="voice-off-mark" d="m16 9 6 6m0-6-6 6"/></svg>
+              <span class="voice-toggle-state">On</span></button></div>
+          </fieldset>
+          <a class="edit-button" href="{{ url_for('web.dashboard') }}#breathwork">Edit Breathwork plan <span>↗</span></a>
+        </aside>
+        <section class="camera-card" aria-label="Guided breathing animation">
+          <div class="breathing-stage">
+            <p class="eyebrow">FOLLOW YOUR BREATH</p>
+            <h2 id="breathing-phase" aria-live="polite">Settle into your seat</h2>
+            <p id="breathing-count">The circle starts with your session timer.</p>
+            <p class="breathing-pattern">Inhale 5s · Exhale 5s</p>
+            <svg id="breathing-circle" viewBox="0 0 320 320" role="img" aria-label="Circle expands to breathe in and shrinks to breathe out">
+              <defs><filter id="breathing-soft-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#31451d" flood-opacity="0.14"/></filter></defs>
+              <circle class="breathing-outer-ring" cx="160" cy="160" r="142"/>
+              <circle id="breathing-disc" cx="160" cy="160" r="55" filter="url(#breathing-soft-shadow)"/>
+            </svg>
+          </div>
+          <div class="session-actions">
+            <button id="camera-start" class="start-button" type="button">Start session <span>→</span></button>
+            <button id="camera-stop" class="stop-button" type="button" disabled>Stop session</button>
+            <button id="breathwork-pause" class="stop-button" type="button" disabled>Pause</button>
+            <p class="camera-status" id="camera-status" role="status" aria-live="polite">Camera is off</p>
+          </div>
+          <div class="camera-footer"><span>Camera checks your posture in the background</span><span>Breathing guide · not breath detection</span></div>
+        </section>
+        <aside class="insights-column">
+          <article class="insight-card timer-card">
+            <div class="card-label"><span>SESSION PROGRESS</span><span class="live-pill">{{ plan.duration }} MIN</span></div>
+            <div class="duration-box">
+              <span>TIME REMAINING</span><strong id="meditation-timer">{{ "%02d:00"|format(plan.duration) }}</strong>
+              <div class="timer-track"><span id="meditation-progress"></span></div>
+              <small id="timer-caption">Timer starts when your seated posture is ready.</small>
+              
+            </div>
+          </article>
+          <article class="insight-card feedback-card">
+            <p class="eyebrow">POSTURE READINESS</p><h2>Posture tracking</h2>
+            <p class="tracking-message" id="tracking-message">Start the camera to check your seated posture.</p>
+            <div class="readiness-list" id="meditation-readiness-list"><span data-check="seated" data-state="unavailable"><i>–</i> Seated position</span><span data-check="upright" data-state="unavailable"><i>–</i> Upright torso</span><span data-check="head_aligned" data-state="unavailable"><i>–</i> Head centered</span><span data-check="shoulders_level" data-state="unavailable"><i>–</i> Shoulders level</span><span data-check="body_stable" data-state="unavailable"><i>–</i> Body stability</span></div>
+            <p id="meditation-stability-status" role="status">Stability tracking begins when the camera is ready.</p>
+          </article>
+          <div class="meditation-note"><span>✦</span><p>Breathe comfortably without forcing. Return to normal breathing if you feel uncomfortable.</p></div>
+
+        </aside>
+      </section>
+    </main>
+  </div>
+  <script src="https://cdn.socket.io/4.8.3/socket.io.min.js"></script>
+  <script src="{{ url_for('static', filename='js/voice_output.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/breathwork.js', v='breathing-seconds-10') }}"></script>
+</body>
+</html>
+
+

@@ -21,6 +21,12 @@
       <article class="metric-card"><span>Camera tracking coverage</span><strong>{% if details.get('tracking_coverage_percent') is not none %}{{ '%.0f'|format(details.get('tracking_coverage_percent')) }}%{% else %}—{% endif %}</strong><small>Time posture could be assessed</small></article>
       <article class="metric-card"><span>Posture consistency estimate</span><strong>{% if details.get('posture_consistency_percent') is not none %}{{ '%.0f'|format(details.get('posture_consistency_percent')) }}%{% else %}Not enough data{% endif %}</strong><small>Visible seated-posture checks only</small></article>
     </section>
+    {% if details.get('movement_events') is not none %}
+    <section class="report-card"><h2>Body movement</h2>
+      <p><strong>{{ details['movement_events'] }}</strong> sustained movement events detected.</p>
+      <p>Body stability compares visible shoulder and hip movement with your starting position. The table shows measured steady time. Camera movement can also affect this estimate.</p>
+    </section>
+    {% endif %}
     <section class="report-card"><div class="section-heading"><div><p class="eyebrow">DURING THE SESSION</p><h2>Observable posture checks</h2></div><span class="section-note">Camera-based estimates</span></div>
       {% if details.get('checks') %}
       <div class="table-wrap"><table><thead><tr><th>Check</th><th>Time in ready range</th><th>Needs adjustment</th><th>Consistency</th></tr></thead><tbody>

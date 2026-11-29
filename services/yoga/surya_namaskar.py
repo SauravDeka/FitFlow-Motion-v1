@@ -7,9 +7,10 @@ supply screen-relative checks. Floor and hand contact are not inferred.
 from collections import deque
 import math
 import time
+from statistics import median
 
 MIN_VISIBILITY = 0.45
-POSE_HOLD_SECONDS = 0.8
+POSE_HOLD_SECONDS = 3.0
 MAX_GAP_SECONDS = 0.35
 HOLD_SETTLE_SECONDS = 0.35
 SETTLE_MEAN_SHIFT = 0.018
@@ -21,11 +22,15 @@ REFERENCE_TORSO_SCALE = 0.20
 # Initial, application-specific included-angle bands (degrees), indexed by the
 # Surya Namaskar step number. These preserve current pass boundaries while
 # making both ends explicit; they are not clinical or universal yoga standards.
-# Spatial, visibility, side-alternation, transition, and hold checks remain
+# Spatial, visibility, transition, and hold checks remain
 # separate requirements, so passing an angle band alone cannot advance a step.
 ANGLE_RANGES = {
     1:  {"torso": (0, 28), "knee": (145, 180)},
-    2:  {"elbow": (140, 180), "knee": (145, 180)},
+    # Body-relative hip-shoulder-elbow included angle, not anatomical shoulder
+    # flexion from Mullerpatan et al. (2019), doi:10.4103/ijoy.IJOY_26_18.
+    # This provisional detection band is project-defined, not a paper-derived
+    # scoring reference. It stays meaningful when the torso bends backward.
+    2:  {"elbow": (135, 180), "knee": (145, 180), "arm_elevation": (140, 180)},
     3:  {"fold_hip": (0, 150), "deep_fold_hip": (0, 80), "torso_lean": (35, 90), "knee": (135, 180)},
     4:  {"front_knee": (0, 125), "back_knee": (135, 180)},
     5:  {"elbow": (140, 180), "plank_line": (145, 180), "plank_knee": (135, 180)},
@@ -50,6 +55,26 @@ SIDE_JOINTS = {
 }
 LEFT_WRIST, RIGHT_WRIST = 15, 16
 
+# Published elbow-flexion means, degrees, Table 1 (poses 1-12).
+# Mullerpatan et al. 2019, doi:10.4103/ijoy.IJOY_26_18.
+# Observational data from ten practitioners, NOT pose acceptance thresholds.
+# Pose 5 in this study is mountain; never apply that value to plank.
+RESEARCH_ELBOW_MEANS = (112.5, 32.5, 23.4, 30.3, 27.1, 116.3,
+                        27.3, 22.3, 26.2, 24.2, 36.8, 113.2)
+RESEARCH_URL = "https://pmc.ncbi.nlm.nih.gov/articles/PMC6521759/"
+# Table 1 knee-flexion means checked on 2026-11-19. These nonnegative
+# observations can support an exploratory flexion-proxy comparison only.
+# Do not copy a repeated pose's value into a different step.
+RESEARCH_KNEE_MEANS = {2: 5.8, 6: 29.9, 7: 19.5, 8: 2.5, 10: 4.8, 11: 1.6}
+RESEARCH_KNEE_UNAVAILABLE = {
+    1: "The study mean is signed hyperextension (-3.9 degrees); our unsigned landmark angle cannot distinguish hyperextension from flexion.",
+    3: "Table 1 gives a knee mean of 8.3 degrees outside its printed range (-1.7 to 1.3). The reference needs clarification.",
+    4: "Front/rear knee reference assignment needs clarification: Table 1 has two unlabeled values and the narrative gives a different lunge peak. No leg reference is guessed.",
+    5: "The mountain knee entry needs clarification: its mean/spread and printed range appear inconsistent. The step-8 value is not substituted.",
+    9: "Table 1 gives two knee values without explicit front/rear labels. Leg-specific references need confirmation.",
+    12: "The study mean is signed hyperextension (-2.7 degrees); our unsigned landmark angle cannot distinguish hyperextension from flexion.",
+}
+
 STEPS = [
     {"number": 1, "name": "Pranamasana", "label": "Prayer pose", "cue": "Stand tall with palms together at your chest."},
     {"number": 2, "name": "Hasta Uttanasana", "label": "Raised arms pose", "cue": "Raise your arms overhead and gently lengthen upward."},
@@ -59,7 +84,7 @@ STEPS = [
     {"number": 6, "name": "Ashtanga Namaskara", "label": "Eight-point salutation", "cue": "Lower with control; knees, chest, and chin approach the mat."},
     {"number": 7, "name": "Bhujangasana", "label": "Cobra pose", "cue": "Glide forward and gently lift your chest."},
     {"number": 8, "name": "Parvatasana", "label": "Mountain pose", "cue": "Press back into the inverted V again."},
-    {"number": 9, "name": "Ashwa Sanchalanasana", "label": "Equestrian pose · other side", "cue": "Step the opposite leg forward into a steady lunge."},
+    {"number": 9, "name": "Ashwa Sanchalanasana", "label": "Equestrian pose · return lunge", "cue": "Step one foot forward beside your hands and hold the lunge."},
     {"number": 10, "name": "Padahastasana", "label": "Standing forward fold", "cue": "Bring your feet together and fold toward your legs."},
     {"number": 11, "name": "Hasta Uttanasana", "label": "Raised arms pose", "cue": "Rise smoothly and reach both arms overhead."},
     {"number": 12, "name": "Pranamasana", "label": "Prayer pose", "cue": "Return to standing with palms together at your chest."},
@@ -67,7 +92,7 @@ STEPS = [
 
 
 class SuryaNamaskarTracker:
-    """Advance through the sequence after a plausible pose is held steadily."""
+    """Advance after each accepted pose is maintained for the hold duration."""
 
     def __init__(self):
         self.step_index = 0
@@ -80,14 +105,12 @@ class SuryaNamaskarTracker:
         self._candidate_side = None
         self._transition_reference = None
         self._facing_direction = None
-        # The first lunge may use either anatomical leg. Remember which leg
-        # was actually forward so step 9 can require the opposite one.
-        self._first_lunge_front_side = None
         self._round_started_at = time.monotonic()
         self._posture_reports = []
-        # Retain only stable-candidate frames for a temporal report rather than
+        # Retain only accepted-pose frames for a temporal report rather than
         # grading a posture from a single noisy completion frame.
         self._hold_check_history = deque(maxlen=60)
+        self._angle_evidence = deque()
 
     def update(self, landmarks, world_landmarks=None, image_size=None, timestamp=None):
         now = time.monotonic() if timestamp is None else timestamp
@@ -108,6 +131,10 @@ class SuryaNamaskarTracker:
             measurement = [(x * image_aspect, y, z) for x, y, z in image]
 
         metrics = self._measure(landmarks, image, measurement, image_aspect)
+        metrics["measurement_source"] = (
+            "world_landmarks" if world_landmarks and len(world_landmarks) > 28
+            else "image_xy_relative_z"
+        )
         if metrics["active_side"] is None:
             self._reset_hold()
             result = self._status("Move so one clear side of your body, from shoulder to ankle, is visible.")
@@ -156,57 +183,33 @@ class SuryaNamaskarTracker:
                 return result
             self._transition_reference = None
             self._reset_hold()
-        # Pose-boundary frames during a transition do not start the countdown.
-        # A clear pose must first remain still for a short, real-time window.
+        # Count continuous time inside the accepted pose, not motionlessness.
+        # Short intervals between received frames are allowed; long gaps reset.
         if self._last_pose_at is not None and now - self._last_pose_at > MAX_GAP_SECONDS:
             self._reset_hold()
 
         matched, correction, side = self._matches(self.step_index, metrics)
-        match_grace = False
-        if (
-            not matched and self.step_index == 10 and self._pose_since is not None
-            and self._last_pose_at is not None and now - self._last_pose_at <= 0.24
-        ):
-            matched = True
-            match_grace = True
-            correction = "Keep reaching overhead; tracking is reacquiring."
-        settled = False
         if not matched:
             self._reset_hold()
             held = 0.0
         else:
-            candidate_visibility = 0.25 if self.step_index == 10 else MIN_VISIBILITY
-            if self._candidate_side is None or metrics.get(f"{self._candidate_side}_quality", 0.0) < candidate_visibility:
-                self._reset_hold()
-                self._candidate_side = metrics["active_side"]
+            # A change in the clearer visible side does not break a valid pose.
+            self._candidate_side = metrics["active_side"]
+            if self._pose_since is None:
+                self._pose_since = now
+            self._last_pose_at = now
+            held = max(0.0, now - self._pose_since)
 
-            if not match_grace:
-                self._last_pose_at = now
-            signature = self._pose_signature(image, self._candidate_side, self.step_index)
-            if match_grace and self._pose_since is not None:
-                settled = True
-                held = max(0.0, now - self._pose_since)
-            else:
-                settled = self._is_pose_settled(now, signature, self.step_index)
-                if settled:
-                    if self._pose_since is None:
-                        self._pose_since = now
-                    held = max(0.0, now - self._pose_since)
-                else:
-                    if self._pose_since is not None:
-                        self._pose_since = None
-                        self._stability_history.clear()
-                        self._hold_check_history.clear()
-                        self._stability_history.append((now, signature))
-                    held = 0.0
-
-        stable = settled and self._pose_since is not None
+        # Retain the legacy field name for clients and stored report schemas.
+        # It now means an accepted pose is being timed, not stationary landmarks.
+        stable = matched and self._pose_since is not None
         current_assessment = self._build_assessment(
             self.step_index, metrics,
             candidate_match=matched, stable=stable, front_side=side,
         )
         if stable:
             self._hold_check_history.append(current_assessment.get("checks", []))
+            self._record_angle_evidence(now, metrics, side)
         advanced = stable and held >= POSE_HOLD_SECONDS
         completed_step = STEPS[self.step_index]
         round_elapsed = None
@@ -219,14 +222,11 @@ class SuryaNamaskarTracker:
                 completed_index, metrics, candidate_match=True, stable=True, front_side=side
             )
             completed_assessment = self._summarize_hold_assessment(completed_assessment)
+            completed_assessment["angle_evidence"] = self._summarize_angle_evidence()
             self._posture_reports.append(
                 self._make_posture_report(completed_step, completed_assessment, held)
             )
             self._transition_reference = (completed_side, completed_index, completed_signature)
-            if completed_index == 3 and side in SIDE_JOINTS:
-                # Store the detected front leg, not a requested left/right
-                # choice. The user is free to begin with either leg.
-                self._first_lunge_front_side = side
             self.step_index += 1
             self._reset_hold()
             if self.step_index == len(STEPS):
@@ -242,7 +242,7 @@ class SuryaNamaskarTracker:
                 step = STEPS[self.step_index]
             correction = "Good. Move into the next posture when ready."
             # The response now describes the next posture, so its hold meter
-            # must start at zero instead of carrying the previous pose's 0.8s.
+            # must start at zero instead of carrying the previous pose's hold time.
             held = 0.0
             stable = False
             matched = False
@@ -250,8 +250,8 @@ class SuryaNamaskarTracker:
             step = STEPS[self.step_index]
 
         message = correction if not matched else (
-            "Hold this posture steadily." if stable
-            else "Position detected. Hold still; the countdown starts after your movement settles."
+            "Keep within the accepted pose for the countdown." if stable
+            else "Keep your required landmarks visible."
         )
         step_label = step["label"]
         step_cue = step["cue"]
@@ -310,6 +310,171 @@ class SuryaNamaskarTracker:
             "assessable_checks": assessable,
             "estimate_percent": round(100 * met / assessable) if assessable else None,
             "limitations": assessment.get("limitations", []),
+            "angle_evidence": assessment.get("angle_evidence"),
+            "reference_comparison": SuryaNamaskarTracker._compare_report_reference(
+                step["number"], assessment.get("angle_evidence")
+            ),
+        }
+
+    @staticmethod
+    def _compare_report_reference(step_number, evidence):
+        """Exploratory report comparison only; no validated correctness score."""
+        result = {
+            "version": 3, "status": "unavailable", "rows": [],
+            "similarity": {"percent": None, "compared_joints": 0, "expected_joints": 2,
+                           "method": "linear_difference_45deg_v1", "scale_degrees": 45.0,
+                           "label": "Experimental reference similarity"},
+            "practice_tip": STEPS[step_number - 1]["cue"],
+            "source_url": RESEARCH_URL,
+            "source": "Mullerpatan et al. (2019), Table 1: elbow and knee flexion",
+            "note": "Experimental comparison: 180 minus the landmark included angle is only a flexion proxy. The paper uses anatomically calibrated motion capture. Similarity uses a project-defined formula, not a validated correctness percentage.",
+            "guidance": [],
+        }
+        if not evidence or not evidence.get("rows"):
+            result["guidance"] = ["Complete a new session with your joints visible to collect comparison data."]
+            return result
+        variants = evidence.get("variants", [])
+        if step_number == 5 and (len(variants) != 1 or variants[0] not in ("plank", "mountain")):
+            result["guidance"] = ["Step 5 variant was unclear or changed during measurement. Keep one chosen variant through the measurement window."]
+            return result
+        plank = step_number == 5 and variants == ["plank"]
+        if plank:
+            result["similarity"]["expected_joints"] = 3
+            result["practice_tip"] = "Maintain the plank variant you selected, with comfortable elbow and knee extension and a long body line."
+            result.update({
+                "source": "Project-defined plank geometry (not from the study)",
+                "source_url": None,
+                "note": "A straight landmark chain has an included angle of 180 degrees. This is a geometric reference, not a validated plank target or correctness score. Do not force joints to match it.",
+            })
+        keys = ("elbow", "knee", "v_angle") if plank else ("elbow", "knee")
+        candidates = [row for row in evidence["rows"] if row.get("measurement") in keys]
+        for row in candidates:
+            reason = None
+            if row.get("source") != "world_landmarks":
+                reason = "3D world-landmark measurement unavailable"
+            elif row.get("median_degrees") is None or row.get("sample_count", 0) < 3 or row.get("span_seconds", 0) < 0.5:
+                reason = "Insufficient measurement samples"
+            elif row.get("coverage_percent", 0) < 70:
+                reason = "Low landmark coverage"
+            elif row["max_degrees"] - row["min_degrees"] > 15:
+                reason = "Angle varied too much for a representative comparison"
+            elif step_number == 5 and row.get("variant") != variants[0]:
+                reason = "Variant does not match the recorded pose"
+            # Coverage/spread gates above are project data-quality heuristics,
+            # not research-derived posture tolerances; they never affect timing.
+            reference_reason = None
+            if plank:
+                target = 180.0
+            elif row["measurement"] == "knee":
+                target = RESEARCH_KNEE_MEANS.get(step_number)
+                reference_reason = RESEARCH_KNEE_UNAVAILABLE.get(step_number)
+            else:
+                target = RESEARCH_ELBOW_MEANS[step_number - 1]
+            value = row.get("median_degrees")
+            proxy = (value if plank else 180.0 - value) if value is not None and not reason else None
+            result["rows"].append({
+                "measurement": row["measurement"], "label": row["label"], "side": row["side"],
+                "leg_role": row.get("leg_role") if row["measurement"] == "knee" else None,
+                "measured_degrees": round(proxy, 1) if proxy is not None else None,
+                "reference_degrees": target,
+                "difference_degrees": round(proxy - target, 1) if proxy is not None and target is not None else None,
+                "status": "experimental" if proxy is not None and target is not None else "unavailable",
+                "reason": reason,
+                "reference_reason": reference_reason,
+            })
+        usable = [row for row in result["rows"] if row["difference_degrees"] is not None]
+        result["status"] = "experimental" if usable else "unavailable"
+        if any(row["reason"] for row in result["rows"]):
+            result["guidance"].append("For a clearer report, keep the relevant joints in view and reduce rapid adjustments near the end of the hold. This does not change the pose timer.")
+        if usable:
+            if plank:
+                result["guidance"].append("Review your shoulder-hip-ankle line and elbow/knee extension in the tutorial. Keep the position comfortable; do not lock or force joints to reach 180 degrees.")
+            else:
+                result["guidance"].append("Use the tutorial to review your elbow and knee positions. The signed difference describes more (+) or less (-) estimated flexion than the study mean; it is not an instruction to bend further or straighten to that number.")
+        if not candidates:
+            result["guidance"].append("No compatible angle measurements are available for comparison.")
+        if not plank:
+            if any(row["measurement"] == "knee" for row in candidates):
+                result["guidance"].append("The knee estimate cannot distinguish backward knee extension from forward bending. Avoid locking the knees; review questionable measurements with an instructor rather than forcing a match.")
+            for note in dict.fromkeys(row["reference_reason"] for row in result["rows"] if row.get("reference_reason")):
+                result["guidance"].append(note)
+            result["guidance"].append("Only eligible elbow and knee measurements are compared, not the whole posture. Hip, spinal and shoulder definitions are not directly interchangeable with our landmark angles.")
+        # An explicit, unvalidated project similarity index. 45 degrees is the
+        # chosen display scale, NOT a safe tolerance or a study-derived limit.
+        # Average sides within each joint, then give each measured joint equal
+        # weight. Missing references/data are excluded, never scored as zero.
+        joint_scores = {}
+        for row in usable:
+            difference = row["difference_degrees"]
+            if math.isfinite(difference):
+                row["similarity_percent"] = round(max(0.0, 100.0 * (1.0 - abs(difference) / 45.0)), 1)
+                joint_scores.setdefault(row["measurement"], []).append(row["similarity_percent"])
+        if joint_scores:
+            means = [sum(scores) / len(scores) for scores in joint_scores.values()]
+            result["similarity"].update({"percent": round(sum(means) / len(means)),
+                                         "compared_joints": len(means),
+                                         "joint_names": sorted(joint_scores)})
+            largest = max(usable, key=lambda row: abs(row["difference_degrees"]))
+            name = {"elbow": "elbow position", "knee": "knee position", "v_angle": "shoulder-hip-ankle alignment"}[largest["measurement"]]
+            result["review_focus"] = f"Review your {largest['side']} {name} in the tutorial. It had the largest measured difference among the compared angles. Do not force a joint to match the reference."
+        else:
+            result["review_focus"] = "No reliable comparison is available. Keep your full body visible and repeat the session if you want a clearer measurement."
+        return result
+
+    def _record_angle_evidence(self, now, metrics, front_side):
+        """Report-only samples; never feeds back into pose acceptance."""
+        angles = {}
+        for side in SIDE_JOINTS:
+            for key in ("elbow", "knee", "hip", "arm_elevation", "v_angle", "torso"):
+                value = metrics.get(f"{side}_{key}")
+                if value is not None and math.isfinite(value):
+                    angles[f"{side}_{key}"] = float(value)
+        self._angle_evidence.append({
+            "time": now, "angles": angles,
+            "source": metrics.get("measurement_source", "unknown"),
+            "variant": metrics.get("step5_variant") if self.step_index == 4 else None,
+            "front_side": front_side if self.step_index in (3, 8) else None,
+        })
+        # Keep the final second of accepted-pose evidence, not just its first
+        # frame or whichever frame happens to produce the highest score.
+        while self._angle_evidence and now - self._angle_evidence[0]["time"] > 1.000001:
+            self._angle_evidence.popleft()
+
+    def _summarize_angle_evidence(self):
+        samples = list(self._angle_evidence)
+        labels = {
+            "elbow": "Elbow (shoulder-elbow-wrist)",
+            "knee": "Knee (hip-knee-ankle)",
+            "hip": "Torso-thigh (shoulder-hip-knee)",
+            "arm_elevation": "Arm elevation (hip-shoulder-elbow)",
+            "v_angle": "Body line (shoulder-hip-ankle)",
+            "torso": "Torso tilt from vertical",
+        }
+        groups = {}
+        for sample in samples:
+            for name, value in sample["angles"].items():
+                side, key = name.split("_", 1)
+                identity = (side, key, sample["source"], sample["variant"], sample["front_side"])
+                groups.setdefault(identity, []).append((sample["time"], value))
+        rows = []
+        for (side, key, source, variant, front_side), observations in sorted(groups.items(), key=lambda item: str(item[0])):
+            values = [value for _, value in observations]
+            span = observations[-1][0] - observations[0][0]
+            sufficient = len(values) >= 3 and span >= 0.5
+            rows.append({
+                "measurement": key, "label": labels[key], "side": side, "source": source,
+                "variant": variant, "leg_role": ("front" if side == front_side else "rear") if front_side and key in ("knee", "hip", "v_angle") else None,
+                "median_degrees": round(median(values), 1) if sufficient else None,
+                "min_degrees": round(min(values), 1), "max_degrees": round(max(values), 1),
+                "sample_count": len(values), "span_seconds": round(span, 2),
+                "coverage_percent": round(100 * len(values) / len(samples)),
+                "status": "measured" if sufficient else "insufficient_samples",
+            })
+        return {
+            "method": "median_final_accepted_second", "window_seconds": 1.0,
+            "sample_count": len(samples), "rows": rows,
+            "variants": sorted({s["variant"] for s in samples if s["variant"]}),
+            "reference_status": "See the separate experimental reference comparison",
         }
 
     def _summarize_hold_assessment(self, assessment):
@@ -359,7 +524,8 @@ class SuryaNamaskarTracker:
             "This is an approximate webcam-based landmark estimate, not a medical or expert yoga assessment."
         )
         return {
-            "format_version": 1,
+            "format_version": 5,
+            "hold_method": "time_in_accepted_pose",
             "sequence_name": "Surya Namaskar",
             "completed_postures": len(posture_reports),
             "duration_seconds": round(max(0.0, float(duration_seconds or 0.0)), 2),
@@ -412,7 +578,13 @@ class SuryaNamaskarTracker:
         upright = _within_angle(torso, ANGLE_RANGES[index + 1].get("torso", (0, 28)))
         elbows_straight = bool(visible_elbows) and all(_within_angle(value, ANGLE_RANGES[index + 1].get("elbow", (140, 180))) for value in visible_elbows)
 
-        if index in (0, 11):
+        if index == 0:
+            if m.get("hands_at_chest") is None or m.get("hands_together") is None or m.get("prayer_elbows_bent") is None:
+                return False, "Keep both wrists and your bent arms visible at chest height.", None
+            if not (m["hands_at_chest"] and m["hands_together"] and m["prayer_elbows_bent"]):
+                return False, "Bend your elbows and bring your palms together in front of your chest.", None
+            return upright and straight_knees, "Stand tall with your palms together at your chest.", None
+        if index == 11:
             hands_together = m["hands_together"] is not False
             good = upright and straight_knees and m["hands_at_chest"] and hands_together
             return good, "Stand upright with your hands at chest height.", None
@@ -445,8 +617,23 @@ class SuryaNamaskarTracker:
                 cue = "Hold the overhead reach and lengthen gently upward."
             return good, cue, None
         if index == 1:
-            good = straight_knees and elbows_straight and m["wrists_above_shoulders"]
-            return good, "Reach the visible arm overhead with a long elbow; keep the backbend gentle.", None
+            arms = reliable_sides("arm_elevation")
+            overhead = bool(arms) and all(_within_angle(value, ANGLE_RANGES[2]["arm_elevation"]) for value in arms)
+            camera_reach = m.get("camera_overhead_reach") is True
+            good = straight_knees and ((elbows_straight and overhead) or camera_reach)
+            if not arms or not visible_elbows or not visible_knees:
+                cue = "Keep your shoulder, elbow, wrist, hip, knee, and ankle visible."
+            elif camera_reach:
+                cue = "Hold your overhead reach." if straight_knees else "Keep your knees comfortably extended."
+            elif not overhead:
+                cue = "Reach your upper arms overhead relative to your torso."
+            elif not elbows_straight:
+                cue = "Lengthen your elbows comfortably as you reach overhead."
+            elif not straight_knees:
+                cue = "Keep your knees comfortably extended."
+            else:
+                cue = "Hold steady with arms overhead; keep any backbend comfortable."
+            return good, cue, None
         if index in (2, 9):
             # Padahastasana needs a forward torso tilt AND hip flexion, distinct
             # from the upright raised-arm posture, plus extended visible knees.
@@ -475,10 +662,6 @@ class SuryaNamaskarTracker:
                 cue = "Hold the forward fold comfortably; reach toward your shins or feet."
             return good, cue, None
         if index == 8:
-            # Use the same camera-plane geometry as Step 4. The user may begin
-            # with either leg; this return lunge must switch the leg identified
-            # dynamically at Step 4, with hand-to-foot proximity disambiguating
-            # side-view left/right landmark overlap.
             knee_angles = m["knee_image_by_side"]
             knee_visibility = m["knee_visibility_by_side"]
             available = {
@@ -490,21 +673,15 @@ class SuryaNamaskarTracker:
                 for side in SIDE_JOINTS
                 if knee_angles.get(side) is not None or m["knee_lunge_by_side"].get(side) is not None
             }
-            bent_candidates = [
+            bent = [
                 (side, angle) for side, angle in available.items()
                 if _within_angle(angle, ANGLE_RANGES[9]["front_knee"])
             ]
-            expected_front_side = (
-                "right" if self._first_lunge_front_side == "left"
-                else "left" if self._first_lunge_front_side == "right"
-                else None
-            )
-            # If step 4 was completed, step 9 must use its opposite leg. The
-            # candidate is detected from the user's own step 4, never preset.
-            bent = (
-                [pair for pair in bent_candidates if pair[0] == expected_front_side]
-                if expected_front_side else bent_candidates
-            )
+            low_front = m.get("low_lunge_front")
+            if low_front:
+                hips_low = _within_angle(m.get(f"{low_front}_hip_shoulder_ratio"), (-0.60, 1.01))
+                cue = "Hold the return lunge." if hips_low else "Lower your hips into a steady lunge."
+                return hips_low, cue, low_front
             # Do not guess the lunge's front side from whichever body side is
             # currently clearer. If no bent knee is identified, this frame is
             # not yet a lunge candidate and cannot establish a side.
@@ -531,7 +708,7 @@ class SuryaNamaskarTracker:
             long_back_leg = (other_straight and front_foot_by_hands) or not both_knees_clear
             good = bool(bent) and long_back_leg and hips_low
             if not bent:
-                cue = "Bring the other leg forward and bend its knee beside your hands."
+                cue = "Bring one foot forward and bend its knee beside your hands."
             elif both_knees_clear and not other_straight:
                 cue = "Reach the back leg longer; keep its knee comfortably straight."
             elif both_knees_clear and not front_foot_by_hands:
@@ -542,6 +719,9 @@ class SuryaNamaskarTracker:
                 cue = "Hold the lunge with the front knee bent and the other leg reaching back."
             return good, cue, side
         if index == 3:
+            low_front = m.get("low_lunge_front")
+            if low_front and _within_angle(m.get(f"{low_front}_hip_shoulder_ratio"), (-0.60, 1.01)):
+                return True, "Hold the low lunge with your hands beside your front foot.", low_front
             # Judge each knee by its own landmark confidence. The whole-body
             # left/right visibility flag can be true in side view even when the
             # far knee is occluded; only require a straight back knee when both
@@ -773,16 +953,14 @@ class SuryaNamaskarTracker:
                 )
                 check_bool("Hands near chest", metrics.get("hands_at_chest") if all(value is not None for value in hands_inputs) else None)
                 check_bool("Palms together", metrics.get("hands_together"))
+                if step == 1:
+                    check_bool("Elbows bent", metrics.get("prayer_elbows_bent"))
             elif step == 2:
                 check_sides("Knees comfortably extended", "knee", ANGLE_RANGES[2]["knee"])
                 check_sides("Elbows long", "elbow", ANGLE_RANGES[2]["elbow"])
-                visible_arms = [
-                    side for side in SIDE_JOINTS
-                    if metrics.get(f"{side}_wrist_y") is not None
-                    and metrics.get(f"{side}_shoulder_y") is not None
-                    and metrics.get(f"{side}_arm_scale") is not None
-                ]
-                check_bool("Wrists above shoulders", metrics.get("wrists_above_shoulders") if visible_arms else None)
+                check_sides("Upper arms overhead relative to torso", "arm_elevation", ANGLE_RANGES[2]["arm_elevation"])
+                if metrics.get("camera_overhead_reach") is not None:
+                    check_bool("Visible arm reaches overhead (camera view)", metrics["camera_overhead_reach"])
             elif step == 11:
                 side = metrics.get("active_side")
                 wrist_y = metrics.get(f"{side}_wrist_y") if side else None
@@ -822,13 +1000,19 @@ class SuryaNamaskarTracker:
                     image_angles.get(side) if image_angles.get(side) is not None
                     else lunge_angles.get(side)
                 ) if side else None
+                low_lunge = side is not None and side == metrics.get("low_lunge_front")
+                if low_lunge:
+                    front_knee = metrics["low_lunge_front_angle"]
                 in_range("Automatically detected front knee bends", front_knee, ANGLE_RANGES[step]["front_knee"])
                 opposite = ("right" if side == "left" else "left") if side else None
                 back_knee = (
                     image_angles.get(opposite) if image_angles.get(opposite) is not None
                     else lunge_angles.get(opposite)
                 ) if opposite else None
-                in_range("Other leg reaches back", back_knee, ANGLE_RANGES[step]["back_knee"])
+                if low_lunge:
+                    check_bool("Rear knee lowered with shin reaching back", True)
+                else:
+                    in_range("Other leg reaches back", back_knee, ANGLE_RANGES[step]["back_knee"])
                 distances = metrics.get("ankle_hand_distance_by_side", {})
                 front_distance = distances.get(side) if side else None
                 back_distance = distances.get(opposite) if opposite else None
@@ -896,7 +1080,7 @@ class SuryaNamaskarTracker:
 
         return {
             "tracking_status": tracking_status,
-            "pose_status": "stable_candidate" if stable else "candidate" if candidate_match else "not_matched",
+            "pose_status": "holding_candidate" if stable else "candidate" if candidate_match else "not_matched",
             "form_status": "holding" if stable and candidate_match else "pose_candidate" if candidate_match else "adjust_or_transition",
             "tracking_quality": round(float(metrics.get("side_quality", 0.0)), 2),
             "assessable_checks": sum(check["status"] != "unavailable" for check in checks),
@@ -963,6 +1147,7 @@ class SuryaNamaskarTracker:
 
         values = {}
         for side, (shoulder, elbow, wrist, hip, knee, ankle) in SIDE_JOINTS.items():
+            values[f"{side}_arm_elevation"] = angle(world, (hip, shoulder, elbow))
             values[f"{side}_elbow"] = angle(world, (shoulder, elbow, wrist))
             values[f"{side}_hip"] = angle(world, (shoulder, hip, knee))
             values[f"{side}_knee"] = angle(world, (hip, knee, ankle))
@@ -1056,6 +1241,74 @@ class SuryaNamaskarTracker:
         else:
             hands_together = None
 
+        prayer_elbows_bent = None
+        if self.step_index == 0:
+            hands_at_chest = hands_together = None
+            # Use the camera plane with square-pixel distances. In side view
+            # the wrists may overlap even when both arms hang by the hips.
+            shoulder, _, _, hip, _, _ = SIDE_JOINTS[active_side]
+            scale = math.dist(image_points[shoulder], image_points[hip])
+            if visible((shoulder, hip, LEFT_WRIST, RIGHT_WRIST)) and scale > 1e-6:
+                shoulders = [ids[0] for ids in SIDE_JOINTS.values() if visible((ids[0],))]
+                centre_x = sum(image_points[i][0] for i in shoulders) / len(shoulders)
+                hands_at_chest = all(
+                    -0.12 <= (image_points[i][1] - image_points[shoulder][1]) / scale <= 0.55
+                    and abs(image_points[i][0] - centre_x) <= 0.60 * scale
+                    for i in (LEFT_WRIST, RIGHT_WRIST)
+                )
+                hands_together = math.dist(image_points[LEFT_WRIST], image_points[RIGHT_WRIST]) <= 0.32 * scale
+                bends = [values[f"{side}_elbow"] for side in SIDE_JOINTS if values[f"{side}_elbow"] is not None]
+                if bends:
+                    prayer_elbows_bent = all(bend <= 135 for bend in bends)
+
+        camera_overhead_reach = None
+        if self.step_index == 1:
+            shoulder, elbow_id, wrist, hip, _, _ = SIDE_JOINTS[active_side]
+            if visible((hip, shoulder, elbow_id, wrist)):
+                # Use a body-relative direction so a backbend still counts.
+                # The wrist must extend past the elbow, excluding hands near the head.
+                upper = angle(image_points, (hip, shoulder, elbow_id))
+                reach = angle(image_points, (hip, shoulder, wrist))
+                upper_length = math.dist(image_points[shoulder], image_points[elbow_id])
+                reach_length = math.dist(image_points[shoulder], image_points[wrist])
+                if upper is not None and reach is not None:
+                    camera_overhead_reach = (
+                        upper >= ANGLE_RANGES[2]["arm_elevation"][0]
+                        and reach >= 135 and reach_length > upper_length
+                    )
+
+        low_lunge_front = None
+        low_lunge_angle = None
+        if self.step_index in (3, 8):
+            for front, rear in (("left", "right"), ("right", "left")):
+                _, _, _, hip, knee, ankle = SIDE_JOINTS[front]
+                _, _, _, rear_hip, rear_knee, rear_ankle = SIDE_JOINTS[rear]
+                front_angle = angle(image_points, (hip, knee, ankle), min_visibility=0.25)
+                if not _within_angle(front_angle, ANGLE_RANGES[self.step_index + 1]["front_knee"]):
+                    continue
+                if not visible((hip, ankle, rear_hip, rear_knee, rear_ankle)):
+                    continue
+                scale = values[f"{rear}_torso_scale"]
+                near = values[f"{front}_ankle_hand_distance"]
+                far = values[f"{rear}_ankle_hand_distance"]
+                if not scale or near is None or far is None:
+                    continue
+                # A lowered rear knee gives a near-horizontal shin behind the
+                # hips, while the front ankle is on the opposite side.
+                hx, hy, _ = image_points[rear_hip]
+                kx, ky, _ = image_points[rear_knee]
+                ax, ay, _ = image_points[rear_ankle]
+                direction = 1 if image_points[ankle][0] > hx else -1
+                if (near <= 0.85 and near + 0.15 < far
+                        and direction * (image_points[ankle][0] - hx) > 0.25 * scale
+                        and direction * (hx - kx) > 0.15 * scale
+                        and direction * (kx - ax) > 0.25 * scale
+                        and ky - hy > 0.20 * scale
+                        and abs(ay - ky) <= 0.45 * abs(ax - kx)
+                        and abs(image_points[ankle][1] - ky) <= 0.40 * scale):
+                    low_lunge_front, low_lunge_angle = front, front_angle
+                    break
+
         active_quality = values[f"{active_side}_quality"]
         return {
             **values,
@@ -1064,6 +1317,9 @@ class SuryaNamaskarTracker:
             "both_sides_visible": both_clear,
             "torso_tilt": choose("torso"),
             "signed_torso_lean": signed_torso_lean,
+            "camera_overhead_reach": camera_overhead_reach,
+            "low_lunge_front": low_lunge_front,
+            "low_lunge_front_angle": low_lunge_angle,
             "elbow": choose("elbow"),
             "knee": choose("knee"),
             "hip": choose("hip"),
@@ -1094,6 +1350,7 @@ class SuryaNamaskarTracker:
                 wrist_y is not None and hip_y is not None and active_torso_scale is not None
                 and wrist_y > hip_y + active_torso_scale * 0.20
             ),
+            "prayer_elbows_bent": prayer_elbows_bent,
             "hands_at_chest": hands_at_chest,
             "hands_together": hands_together,
         }
@@ -1168,6 +1425,7 @@ class SuryaNamaskarTracker:
         self._candidate_side = None
         self._stability_history.clear()
         self._hold_check_history.clear()
+        self._angle_evidence.clear()
 
     @staticmethod
     def _visibility(point):

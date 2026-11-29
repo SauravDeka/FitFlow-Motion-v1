@@ -144,15 +144,33 @@
         })();
       </script>
     {% elif selected_mode == 'meditation' %}
-      <section class="setup-grid" aria-label="Meditation setup">
+      <section class="exercise-library exercise-library-cards meditation-library" aria-labelledby="meditation-library-title">
+        <div class="exercise-library-heading">
+          <div><p class="section-kicker">MEDITATION LIBRARY</p><h2 id="meditation-library-title">Choose your meditation</h2></div>
+          <span>Two ways to make time for yourself</span>
+        </div>
+        <div class="meditation-tile-grid" role="group" aria-label="Choose a meditation">
+          <button class="exercise-library-tile meditation-choice selected" type="button" data-meditation="silent-sit" aria-pressed="true" aria-controls="silent-sit-panel">
+            <img src="{{ url_for('static', filename='images/img 3.png') }}" alt="" loading="lazy">
+            <span class="exercise-tile-copy"><strong>Silent Sit</strong><span>Choose meditation →</span></span>
+            <span class="meditation-choice-description">Seated meditation with posture guidance.</span>
+          </button>
+          <button class="exercise-library-tile meditation-choice" type="button" data-meditation="breathwork" aria-pressed="false" aria-controls="breathwork-panel">
+            <img src="{{ url_for('static', filename='images/img 3.png') }}" alt="" loading="lazy">
+            <span class="exercise-tile-copy"><strong>Breathwork</strong><span>Choose meditation →</span></span>
+            <span class="meditation-choice-description">Follow a gentle inhale and exhale rhythm.</span>
+          </button>
+        </div>
+      </section>
+      <section class="setup-grid meditation-panel" id="silent-sit-panel" aria-label="Silent Sit setup">
         <article class="content-card setup-card meditation-setup-card">
-          <div class="card-heading"><div><p class="section-kicker">MEDITATION SETUP</p><h2>Make room to reset</h2></div><span class="card-icon meditation-icon" aria-hidden="true">✧</span></div>
+          <div class="card-heading"><div><p class="section-kicker">MEDITATION SETUP</p><h2>Silent Sit</h2></div><span class="card-icon meditation-icon" aria-hidden="true">✧</span></div>
           <form class="plan-form" method="post" action="{{ url_for('web.save_meditation_plan') }}">
             <label for="duration">Duration</label>
             <select id="duration" name="duration">{% for value in duration_options %}<option value="{{ value }}" {% if meditation_plan.duration == value %}selected{% endif %}>{{ value }} minutes</option>{% endfor %}</select>
             <label for="music">Background music</label>
             <select id="music" name="music">{% for item in music_options %}<option value="{{ item }}" {% if meditation_plan.music == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select>
-            <button class="primary-button meditation-button" type="submit">Save meditation plan <span>→</span></button>
+            <button class="primary-button meditation-button" type="submit">Save Silent Sit plan <span>→</span></button>
           </form>
           <div class="meditation-tutorial-row">
             <button class="yoga-tutorial-button meditation-tutorial-button" id="meditation-tutorial-open" type="button" aria-haspopup="dialog" aria-controls="meditation-tutorial-dialog">
@@ -163,12 +181,66 @@
         </article>
         <article class="content-card session-card meditation-summary">
           <img class="practice-detail-image" src="{{ url_for('static', filename='images/img 3.png') }}" alt="A person sitting peacefully in meditation">
-          <p class="section-kicker">YOUR CURRENT PLAN</p><h2>Guided meditation</h2>
+          <p class="section-kicker">YOUR CURRENT PLAN</p><h2>Silent Sit</h2>
           <div class="duration-display"><strong>{{ meditation_plan.duration }}</strong><span>minutes</span></div>
           <p class="summary-note">Background music: <strong>{{ meditation_plan.music }}</strong></p>
-          <a class="primary-link meditation-link" href="{{ url_for('web.meditation_session') }}">Start meditation <span>→</span></a>
+          <a class="primary-link meditation-link" href="{{ url_for('web.meditation_session') }}">Start Silent Sit <span>→</span></a>
         </article>
       </section>
+      <section class="setup-grid meditation-panel" id="breathwork-panel" aria-label="Breathwork setup" hidden>
+        <article class="content-card setup-card meditation-setup-card">
+          <div class="card-heading"><div><p class="section-kicker">BREATHWORK SETUP</p><h2>Make space for your breath</h2></div></div>
+          <form id="breathwork-plan-form" class="plan-form" method="post" action="{{ url_for('web.save_breathwork_plan') }}">
+            <label for="breathwork-duration">Duration</label>
+            <select id="breathwork-duration" name="duration">{% for value in duration_options %}<option value="{{ value }}" {% if breathwork_plan.duration == value %}selected{% endif %}>{{ value }} minutes</option>{% endfor %}</select>
+            <label for="breathwork-music">Background music</label>
+            <select id="breathwork-music" name="music">{% for item in music_options %}<option {% if breathwork_plan.music == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select>
+            <button class="primary-button meditation-button" type="submit">Save Breathwork plan <span>→</span></button>
+            <p id="breathwork-save-status" role="status"></p>
+          </form>
+          <p class="summary-note">Inhale for 5 seconds, then exhale for 5 seconds. The guide begins after your seated posture is ready.</p>
+        </article>
+        <article class="content-card session-card meditation-summary">
+          <img class="practice-detail-image" src="{{ url_for('static', filename='images/img 3.png') }}" alt="A person seated for Breathwork">
+          <p class="section-kicker">YOUR CURRENT PLAN</p><h2>Breathwork</h2>
+          <div class="duration-display"><strong id="breathwork-plan-minutes">{{ breathwork_plan.duration }}</strong><span>minutes</span></div>
+          <p class="summary-note">Background music: <strong id="breathwork-plan-music">{{ breathwork_plan.music }}</strong></p>
+          <a class="primary-link meditation-link" href="{{ url_for('web.breathwork_session') }}">Start Breathwork <span>→</span></a>
+        </article>
+      </section>
+      <script>
+        document.addEventListener("DOMContentLoaded", () => {
+          const choices = document.querySelectorAll(".meditation-choice");
+          const panels = document.querySelectorAll(".meditation-panel");
+          const history = document.getElementById("session-history");
+          const form = document.getElementById("breathwork-plan-form");
+          form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const button = form.querySelector("button");
+            const status = document.getElementById("breathwork-save-status");
+            button.disabled = true;
+            try {
+              const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
+              const result = await response.json();
+              if (!response.ok || !result.saved) throw new Error(result.error || "Could not save the plan.");
+              document.getElementById("breathwork-plan-minutes").textContent = result.duration;
+              document.getElementById("breathwork-plan-music").textContent = result.music;
+              status.textContent = "Breathwork plan saved.";
+            } catch (_) { status.textContent = "Could not save. Check your connection and sign-in, then try again."; }
+            finally { button.disabled = false; }
+          });
+          choices.forEach((choice) => choice.addEventListener("click", () => {
+            choices.forEach((item) => {
+              const active = item === choice;
+              item.classList.toggle("selected", active);
+              item.setAttribute("aria-pressed", String(active));
+            });
+            panels.forEach((panel) => { panel.hidden = panel.id !== choice.getAttribute("aria-controls"); });
+            if (history) history.hidden = choice.dataset.meditation !== "silent-sit";
+          }));
+          if (location.hash === "#breathwork") document.querySelector('[data-meditation="breathwork"]').click();
+        });
+      </script>
     {% elif selected_mode == 'yoga' %}
       <section class="setup-grid" aria-label="Yoga setup">
         <article class="content-card setup-card yoga-setup-card">
@@ -197,7 +269,7 @@
 
     {% if selected_mode == 'meditation' %}
     <section class="content-card history-card" id="session-history" aria-labelledby="history-title">
-      <div class="card-heading history-heading"><div><p class="section-kicker">YOUR MINDFULNESS</p><h2 id="history-title">Meditation History</h2></div><span class="history-caption">Most recent sessions first</span></div>
+      <div class="card-heading history-heading"><div><p class="section-kicker">YOUR MINDFULNESS</p><h2 id="history-title">Silent Sit History</h2></div><span class="history-caption">Most recent sessions first</span></div>
       {% if meditation_history %}
         <div class="history-table-wrap">
           <table class="history-table meditation-history-table">
@@ -216,7 +288,7 @@
           </table>
         </div>
       {% else %}
-        <p class="history-empty">Completed meditation sessions will appear here.</p>
+        <p class="history-empty">Completed Silent Sit sessions will appear here.</p>
       {% endif %}
     </section>
     {% elif selected_mode == 'yoga' %}

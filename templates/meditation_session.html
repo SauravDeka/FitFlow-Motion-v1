@@ -3,32 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Meditation session | FitFlow Motion</title>
+  <title>Silent Sit | FitFlow Motion</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/meditation_session.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/silent_sit.css', v='camera-first-1') }}">
 </head>
-<body data-tracking-mode="meditation" data-session-duration="{{ plan.duration }}" data-groq-voice-enabled="{{ 'true' if groq_voice_enabled else 'false' }}">
+<body class="silent-sit-page" data-tracking-mode="meditation" data-session-duration="{{ plan.duration }}" data-groq-voice-enabled="{{ 'true' if groq_voice_enabled else 'false' }}">
   {% if music_url %}<audio id="meditation-music" src="{{ music_url }}" preload="none" loop></audio>{% endif %}
   <header class="topbar">
     <a class="brand" href="{{ url_for('web.dashboard') }}"><img class="brand-mark-image" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><span>FitFlow <strong>Motion</strong></span></a>
-    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{{ url_for('web.dashboard') }}">Yoga &amp; Meditation</a><span>›</span><strong>Session</strong></nav>
-    <div class="profile-chip"><span class="profile-avatar">{{ session["username"][0]|upper }}</span><span><strong>{{ session["username"] }}</strong><small>Meditation session</small></span></div>
+    <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{{ url_for('web.dashboard') }}">Yoga &amp; Meditation</a><span>›</span><strong>Silent Sit</strong></nav>
+    <div class="profile-chip"><span class="profile-avatar">{{ session["username"][0]|upper }}</span><span><strong>{{ session["username"] }}</strong><small>Silent Sit session</small></span></div>
   </header>
   <div class="session-shell">
     <main>
       <section class="session-layout">
-        <aside class="configure-card">
-          <p class="eyebrow">YOUR SESSION</p><h2>Configure meditation</h2>
-          <div class="config-field"><span>Duration</span><strong>{{ plan.duration }} minutes</strong></div>
-          <div class="config-field music-field"><span>Background music</span><strong>{{ plan.music }}</strong></div>
-          <div class="meditation-note"><span>✦</span><p>Settle into a comfortable seated position. No particular pose is required.</p></div>
-          <div class="session-actions">
-            <button id="camera-start" class="start-button" type="button">Start session <span>→</span></button>
-            <button id="camera-stop" class="stop-button" type="button" disabled>Stop camera</button>
-            <p class="camera-status" id="camera-status" role="status" aria-live="polite">Camera is off</p>
-          </div>
-          <a class="edit-button" href="{{ url_for('web.dashboard') }}">Edit meditation plan <span>↗</span></a>
-        </aside>
         <section class="camera-card" aria-label="Live meditation camera">
           <div class="camera-stage">
             <video id="camera-preview" autoplay playsinline muted></video>
@@ -38,7 +27,8 @@
           </div>
           <div class="camera-footer"><span>Seated posture guidance</span><span>Your session begins when ready</span></div>
         </section>
-        <aside class="insights-column">
+        <aside class="insights-column" aria-label="Silent Sit session controls">
+          <div class="silent-session-heading"><p class="eyebrow">YOUR SESSION</p><h1>Silent Sit</h1></div>
           <article class="insight-card timer-card">
             <div class="card-label"><span>SESSION PROGRESS</span><span class="live-pill">{{ plan.duration }} MIN</span></div>
             <div class="duration-box">
@@ -48,12 +38,23 @@
               <a id="meditation-report-link" class="meditation-report-link" href="#" hidden>View your session report →</a>
             </div>
           </article>
+          <div class="silent-session-details">
+          <div class="config-field"><span>Duration</span><strong>{{ plan.duration }} minutes</strong></div>
+          <div class="config-field music-field"><span>Background music</span><strong>{{ plan.music }}</strong></div>
+          </div>
           <article class="insight-card feedback-card">
-            <p class="eyebrow">POSTURE READINESS</p><h2>Live guidance</h2>
+            <p class="eyebrow">POSTURE READINESS</p><h2>Posture checks</h2>
             <p class="tracking-message" id="tracking-message">Start the camera to check your seated posture.</p>
-            <div class="readiness-list" id="meditation-readiness-list"><span data-check="seated" data-state="unavailable"><i>–</i> Seated position</span><span data-check="upright" data-state="unavailable"><i>–</i> Upright torso</span><span data-check="head_aligned" data-state="unavailable"><i>–</i> Head centered</span><span data-check="shoulders_level" data-state="unavailable"><i>–</i> Shoulders level</span></div>
+            <div class="readiness-list" id="meditation-readiness-list"><span data-check="seated" data-state="unavailable"><i>–</i> Seated position</span><span data-check="upright" data-state="unavailable"><i>–</i> Upright torso</span><span data-check="head_aligned" data-state="unavailable"><i>–</i> Head centered</span><span data-check="shoulders_level" data-state="unavailable"><i>–</i> Shoulders level</span><span data-check="body_stable" data-state="unavailable"><i>–</i> Body stability</span></div>
+            <p id="meditation-stability-status" role="status">Stability tracking begins when the camera is ready.</p>
           </article>
-          <div class="tip-card"><span class="tip-icon">♫</span><p><strong>{{ plan.music }}</strong><br>{% if plan.music == "No music" %}Your meditation will be quiet.{% else %}Plays during your meditation session.{% endif %}</p></div>
+          <div class="session-actions">
+            <button id="camera-start" class="start-button" type="button">Start session <span>→</span></button>
+            <button id="camera-stop" class="stop-button" type="button" disabled>Stop camera</button>
+            <p class="camera-status" id="camera-status" role="status" aria-live="polite">Camera is off</p>
+          </div>
+          <a class="edit-button" href="{{ url_for('web.dashboard') }}">Edit Silent Sit plan <span>↗</span></a>
+
         </aside>
       </section>
     </main>

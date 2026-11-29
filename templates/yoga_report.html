@@ -9,34 +9,82 @@
 </head>
 <body>
   {% set details = report["details"] %}
+  {% set totals = namespace(compared=0) %}
+  {% for posture in details.get("postures", []) %}{% if (posture.get("reference_comparison") or {}).get("similarity", {}).get("percent") is not none %}{% set totals.compared = totals.compared + 1 %}{% endif %}{% endfor %}
   <div class="report-shell">
     <header class="report-header">
       <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">F</span><span>FitFlow <strong>Motion</strong></span></a>
       <nav><a href="{{ url_for('web.yoga_reports') }}">All reports</a><span>{{ session["username"] }}</span></nav>
     </header>
     <main>
+      {% if details.get("is_demo") %}<aside class="report-note"><strong>SIMULATED SAMPLE — not your camera results</strong><p>This preview demonstrates the completed report using invented measurements.</p></aside>{% endif %}
       <div class="page-heading"><div><p class="eyebrow">COMPLETED ROUND</p><h1>Surya Namaskar report</h1><p>{{ report["session_time"] }} · {{ "%.1f"|format(report["duration_seconds"]) }} seconds</p></div><div class="heading-actions"><a class="back-link" href="{{ url_for('web.yoga_reports') }}">← All reports</a><a class="download-button" href="{{ url_for('web.download_yoga_report', report_id=report['id']) }}">Download PDF <span aria-hidden="true">↓</span></a></div></div>
       <section class="summary-grid" aria-label="Round summary">
         <article class="summary-card"><span>Postures completed</span><strong>{{ report["completed_postures"] }} / 12</strong></article>
         <article class="summary-card"><span>Estimated checks met</span><strong>{{ ("%.0f"|format(report["estimate_percent"])) ~ "%" if report["estimate_percent"] is not none else "Not enough data" }}</strong></article>
         <article class="summary-card"><span>Tracking coverage</span><strong>{{ "%.0f"|format(report["tracking_coverage"]) }}%</strong></article>
-        <article class="summary-card"><span>Checks needing adjustment</span><strong>{{ details.get("checks_to_adjust", 0) }}</strong></article>
+        <article class="summary-card"><span>Postures with similarity data</span><strong>{{ totals.compared }} / {{ details.get("postures", [])|length }}</strong></article>
       </section>
+      <aside class="report-note"><strong>Experimental reference similarity</strong><p>Scores describe only the measured joints listed for each posture. They are not percentages of correct form. Plank uses a project reference; the other eligible comparisons use study means. Unclear data stays unscored.</p></aside>
       <section class="report-card posture-report" aria-labelledby="posture-title">
         <div class="section-heading"><div><p class="eyebrow">POSTURE-BY-POSTURE</p><h2 id="posture-title">Tracking details</h2></div><span>Each hold is assessed from visible pose landmarks.</span></div>
         {% for posture in details.get("postures", []) %}
+        {% set comparison = posture.get("reference_comparison") or {} %}
+        {% set similarity = comparison.get("similarity", {}) %}
         <article class="posture-row">
-          <div class="posture-heading"><span class="step-number">{{ "%02d"|format(posture["number"]) }}</span><div><h3>{{ posture["label"] }}</h3><p>{{ posture["name"] }} · steady hold {{ "%.1f"|format(posture.get("hold_seconds", 0)) }} sec · {{ posture.get("stable_evidence_frames", 0) }} stable frames reviewed</p></div><strong class="posture-score">{{ (posture["estimate_percent"] ~ "%" if posture["estimate_percent"] is not none else "Limited data") }}</strong></div>
-          <div class="check-grid">
+          <div class="posture-heading"><span class="step-number">{{ "%02d"|format(posture["number"]) }}</span><div><h3>{{ posture["label"] }}</h3><p>{{ posture["name"] }} · time in pose {{ "%.1f"|format(posture.get("hold_seconds", 0)) }} sec · {{ posture.get("stable_evidence_frames", 0) }} pose samples reviewed</p></div><strong class="posture-score">{{ (similarity["percent"] ~ "%" if similarity.get("percent") is not none else "Not scored") }}<small>Experimental similarity</small></strong></div>
+          <p class="comparison-scope">{{ similarity.get("compared_joints", 0) }} / {{ similarity.get("expected_joints", 2) }} joint types compared · {{ "Project-defined plank reference" if comparison and not comparison.get("source_url") else "Research reference (approximate conversion)" }} · App checks met: {{ (posture.get("estimate_percent") ~ "%") if posture.get("estimate_percent") is not none else "Unavailable" }}</p>
+          {% if comparison.get("practice_tip") %}<div class="practice-focus"><strong>For your next round</strong><p>{{ comparison["practice_tip"] }}</p><p>{{ comparison.get("review_focus", comparison.get("guidance", ["Keep your landmarks visible."])[0]) }}</p></div>{% endif %}
+          <details class="app-checks"><summary>App detection checks</summary><div class="check-grid">
             {% for check in posture.get("checks", []) %}
-            <div class="check-item check-{{ check.get('status', 'unavailable') }}"><span aria-hidden="true">{{ "✓" if check.get("status") == "met" else "•" if check.get("status") == "adjust" else "–" }}</span><span>{{ check.get("label", "Posture check") }}{% if check.get("target") %}<small>{{ check["target"] }}</small>{% endif %}{% if check.get("met_percent") is not none %}<small>Inside range in {{ check["met_percent"] }}% of stable samples</small>{% endif %}</span><strong>{{ "Met" if check.get("status") == "met" else "Adjust" if check.get("status") == "adjust" else "Not visible" }}</strong></div>
+            <div class="check-item check-{{ check.get('status', 'unavailable') }}"><span aria-hidden="true">{{ "✓" if check.get("status") == "met" else "•" if check.get("status") == "adjust" else "–" }}</span><span>{{ check.get("label", "Posture check") }}{% if check.get("target") %}<small>{{ check["target"] }}</small>{% endif %}{% if check.get("met_percent") is not none %}<small>Inside range in {{ check["met_percent"] }}% of pose samples</small>{% endif %}</span><strong>{{ "Met" if check.get("status") == "met" else "Adjust" if check.get("status") == "adjust" else "Not visible" }}</strong></div>
             {% endfor %}
           </div>
+          </details>
+          {% set evidence = posture.get("angle_evidence") %}
+          <details style="margin-top:14px">
+            <summary>Measured joint angles</summary>
+            {% if evidence and evidence.get("rows") %}
+            <p class="limitation">Median of the final second within the accepted pose. These are measured angles, not research alignment scores. Variation shows movement during the samples.</p>
+            {% if evidence.get("variants") %}<p class="limitation">Step 5 variant: {{ evidence["variants"]|join(", ") }}{% if evidence["variants"]|length > 1 %} — changed during measurement; do not use a single reference{% endif %}</p>{% endif %}
+            <div style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px" aria-label="Measured joint angles">
+                <thead><tr><th scope="col">Measurement / side</th><th scope="col">Median</th><th scope="col">Observed range</th><th scope="col">Samples / coverage</th><th scope="col">Source</th></tr></thead>
+                <tbody>{% for angle in evidence["rows"] %}
+                  <tr style="border-bottom:1px solid #e1e6dc">
+                    <td style="padding:8px">{{ angle["label"] }} · {{ angle["side"] }}{% if angle.get("leg_role") %} ({{ angle["leg_role"] }} leg){% endif %}{% if angle.get("variant") %} · {{ angle["variant"] }}{% endif %}</td>
+                    <td>{{ (angle["median_degrees"] ~ "°") if angle["median_degrees"] is not none else "Insufficient samples" }}</td>
+                    <td>{{ angle["min_degrees"] }}–{{ angle["max_degrees"] }}°</td>
+                    <td>{{ angle["sample_count"] }} / {{ angle["coverage_percent"] }}%</td>
+                    <td>{{ "3D world landmarks" if angle["source"] == "world_landmarks" else "Image XY + relative depth" if angle["source"] == "image_xy_relative_z" else "Unknown" }}</td>
+                  </tr>
+                {% endfor %}</tbody>
+              </table>
+            </div>
+            {% else %}<p class="limitation">Angle measurements are unavailable for this report. Complete a new session to collect them.</p>{% endif %}
+          </details>
+          {% set comparison = posture.get("reference_comparison") %}
+          {% if comparison %}
+          <details style="margin-top:14px">
+            <summary>Reference values, differences and limitations</summary>
+            <p class="limitation"><strong>{{ comparison["source"] }}</strong>{% if comparison.get("source_url") %} · <a href="{{ comparison['source_url'] }}" target="_blank" rel="noopener noreferrer">Read the paper</a>{% endif %}</p>
+            <p class="limitation">{{ comparison["note"] }}</p>
+            <div style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:10px" aria-label="Experimental reference comparison">
+                <thead><tr><th scope="col">Measurement</th><th scope="col">{{ "Included angle" if not comparison.get("source_url") else "Estimated flexion" }}</th><th scope="col">{{ "Geometric reference" if not comparison.get("source_url") else "Study mean" }}</th><th scope="col">Difference</th></tr></thead>
+                <tbody>{% for angle in comparison.get("rows", []) %}
+                  <tr style="border-bottom:1px solid #e1e6dc"><td style="padding:8px">{{ angle["label"] }} · {{ angle["side"] }}{% if angle.get("leg_role") %} ({{ angle["leg_role"] }} leg){% endif %}</td><td>{{ (angle["measured_degrees"] ~ "°") if angle["measured_degrees"] is not none else angle["reason"] }}</td><td>{{ (angle["reference_degrees"] ~ "°") if angle["reference_degrees"] is not none else "Reference unavailable" }}</td><td>{{ ("%+.1f"|format(angle["difference_degrees"]) ~ "°") if angle["difference_degrees"] is not none else "Not compared" }}</td></tr>
+                {% endfor %}</tbody>
+              </table>
+            </div>
+            <ul>{% for tip in comparison.get("guidance", []) %}<li style="font-size:12px;line-height:1.6">{{ tip }}</li>{% endfor %}</ul>
+          </details>
+          {% endif %}
           {% for limitation in posture.get("limitations", []) %}<p class="limitation">{{ limitation }}</p>{% endfor %}
         </article>
         {% endfor %}
       </section>
-      <aside class="report-note"><strong>How to read this report</strong><p>“Estimated checks met” is the share of measurable checks that fell inside the app’s current posture rules. “Tracking coverage” shows how many checks the camera could assess. A dash means the landmarks were not clear enough to assess; it does not mean the posture was incorrect.</p><p>Each posture check is summarized across the stable frames during its hold. The app accepts either starting lunge leg automatically. These are camera-based estimates, not a medical form grade or expert validation.</p><p>For validation, compare reports from different people and camera views with an instructor’s labels (correct, needs adjustment, or not assessable). Use those comparisons to tune the app’s rules before describing scores as validated.</p>
+      <aside class="report-note"><strong>How to read this report</strong><p><strong>Similarity formula v1:</strong> each eligible side/joint receives max(0, 100 × (1 − |difference in degrees| / 45)). Side scores are averaged within each joint, then joint averages are weighted equally. The 45° scale is a project choice, not a tolerance from the paper. Missing references and unreliable data are excluded. A score based on one joint does not cover the whole posture.</p><p>“Estimated checks met” is the share of measurable checks that fell inside the app’s current posture rules. “Tracking coverage” shows how many checks the camera could assess. A dash means the landmarks were not clear enough to assess; it does not mean the posture was incorrect.</p><p>Each posture check is summarized across the accepted frames during its hold. The app accepts either starting lunge leg automatically. These are camera-based estimates, not a medical form grade or expert validation.</p><p>For validation, compare reports from different people and camera views with an instructor’s labels (correct, needs adjustment, or not assessable). Use those comparisons to tune the app’s rules before describing scores as validated.</p>
         {% for limitation in details.get("limitations", []) %}<p>{{ limitation }}</p>{% endfor %}
       </aside>
     </main>

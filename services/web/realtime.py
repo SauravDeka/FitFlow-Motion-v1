@@ -1,4 +1,5 @@
 import logging
+import time
 
 from flask import request, session
 from flask_socketio import disconnect
@@ -9,6 +10,25 @@ from services.persistence.database import add_exercise, add_yoga_round, get_or_c
 from services.vision.pose_engine import close_pose_session, get_pose_engine
 
 logger = logging.getLogger(__name__)
+_meditation_voice_state = {}
+
+
+def meditation_frame_voice(socket_id, result, now=None):
+    """After starting, only sustained total detection loss merits spoken guidance."""
+    state = _meditation_voice_state.get(socket_id)
+    if not state:
+        return ("ongoing_form_check", result["message"]) if not result.get("posture", {}).get("ready") and result.get("message") else None
+    now = time.monotonic() if now is None else now
+    if result.get("pose_detected") is not False:
+        state["missing_since"] = None
+        return None
+    if state["missing_since"] is None:
+        state["missing_since"] = now
+    if now - state["missing_since"] < 5 or now - state["last_reminder"] < 30:
+        return None
+    state["last_reminder"] = now
+    return "meditation_out_of_frame", "Please come back into the camera frame so your seated posture can be tracked."
+
 
 
 @socketio.on("connect")
@@ -32,6 +52,10 @@ def handle_coach_event(payload):
     else:
         allowed_events = {"yoga_started", "surya_step_advanced", "surya_round_completed"}
     event = payload.get("event")
+    if mode == "meditation" and event in {"meditation_ready", "meditation_tracking_started"}:
+        _meditation_voice_state.setdefault(request.sid, {"missing_since": None, "last_reminder": float("-inf")})
+        if event == "meditation_tracking_started":
+            return
     if event not in allowed_events:
         return
     plan = session.get("workout_plan", {}) if mode == "workout" else {}
@@ -206,15 +230,11 @@ def handle_video_frame(payload):
                     exercise="Surya Namaskar",
                     issue=yoga["message"],
                 )
-        elif not result.get("posture", {}).get("ready") and result.get("message"):
-            queue_coach_voice(
-                request.sid,
-                mode=mode,
-                event="ongoing_form_check",
-                exercise="Meditation",
-                issue=result["message"],
-                cooldown=15,
-            )
+        elif mode == "meditation":
+            cue = meditation_frame_voice(request.sid, result)
+            if cue:
+                queue_coach_voice(request.sid, mode=mode, event=cue[0],
+                                  exercise="Meditation", issue=cue[1], cooldown=15)
         return result
     except (ValueError, FileNotFoundError) as exc:
         return {"error": str(exc)}
@@ -225,6 +245,7 @@ def handle_video_frame(payload):
 
 @socketio.on("disconnect")
 def handle_disconnect(reason=None):
+    _meditation_voice_state.pop(request.sid, None)
     try:
         close_pose_session(request.sid)
         clear_coach_session(request.sid)

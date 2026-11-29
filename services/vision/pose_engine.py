@@ -120,6 +120,8 @@ class PoseEngine:
                 else:
                     message = "Move into view so your body can be tracked."
                 response = {"pose_detected": False, "landmarks": [], "message": message}
+                if mode == "meditation":
+                    response["posture"] = posture
                 if mode == "yoga":
                     response["yoga"] = yoga
                 return response
@@ -132,7 +134,7 @@ class PoseEngine:
 
             if mode == "meditation":
                 world = result.pose_world_landmarks[0] if result.pose_world_landmarks else None
-                posture = state["posture"].update(landmarks, world, timestamp=time.monotonic())
+                posture = state["posture"].update(landmarks, world, timestamp=time.monotonic(), image_size=(width, height))
                 return {
                     "pose_detected": True,
                     "landmarks": points,

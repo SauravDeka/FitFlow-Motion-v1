@@ -4,43 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Surya Namaskar | FitFlow Motion</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/yoga_session.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/yoga_session.css', v='focus-layout-2') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
 </head>
-<body data-tracking-mode="yoga" data-groq-voice-enabled="{{ 'true' if groq_voice_enabled else 'false' }}">
+<body class="yoga-focus" data-tracking-mode="yoga" data-groq-voice-enabled="{{ 'true' if groq_voice_enabled else 'false' }}">
   <div class="yoga-shell">
     <header class="topbar">
       <a class="brand" href="{{ url_for('web.dashboard') }}"><img class="brand-mark-image" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><span>FitFlow <strong>Motion</strong></span></a>
       <nav class="breadcrumbs" aria-label="Breadcrumb"><a href="{{ url_for('web.dashboard') }}">Yoga</a><span>›</span><strong>Surya Namaskar</strong></nav>
+      <a class="back-link" href="{{ url_for('web.dashboard') }}">← Back to plan</a>
       <div class="profile-chip"><span class="profile-avatar">{{ session["username"][0]|upper }}</span><span><strong>{{ session["username"] }}</strong><small>Yoga session</small></span></div>
     </header>
     <main>
-      <div class="page-heading"><p class="eyebrow">GUIDED YOGA</p><a class="back-link" href="{{ url_for('web.dashboard') }}">← Back to plan</a></div>
       <section class="yoga-layout" aria-label="Surya Namaskar session">
         <aside class="sequence-card">
           <p class="eyebrow">12-POSTURE SEQUENCE</p>
           <h1>Surya Namaskar</h1>
           <p class="sequence-subtitle">A steady, guided round at your own pace.</p>
           <div class="current-posture" aria-live="polite"><span id="yoga-step">STEP 1 OF 12</span><h2 id="yoga-posture-name">Pranamasana</h2><p id="yoga-cue">Stand tall with palms together at your chest.</p></div>
-          <ol class="sequence-list" id="sequence-list">
-            <li class="active" data-step="1"><span>01</span>Pranamasana</li>
-            <li data-step="2"><span>02</span>Hasta Uttanasana</li>
-            <li data-step="3"><span>03</span>Padahastasana</li>
-            <li data-step="4"><span>04</span>Ashwa Sanchalanasana</li>
-            <li data-step="5"><span>05</span>Phalakasana · Plank</li>
-            <li data-step="6"><span>06</span>Ashtanga Namaskara</li>
-            <li data-step="7"><span>07</span>Bhujangasana</li>
-            <li data-step="8"><span>08</span>Parvatasana</li>
-            <li data-step="9"><span>09</span>Ashwa Sanchalanasana</li>
-            <li data-step="10"><span>10</span>Padahastasana</li>
-            <li data-step="11"><span>11</span>Hasta Uttanasana</li>
-            <li data-step="12"><span>12</span>Pranamasana</li>
-          </ol>
-          <div class="session-actions">
-            <button id="camera-start" class="start-button" type="button">Start session <span>→</span></button>
-            <button id="camera-stop" class="stop-button" type="button" disabled>Stop camera</button>
-            <p class="camera-status" id="camera-status" role="status" aria-live="polite">Camera is off</p>
-          </div>
+          <figure class="posture-reference">
+            <img id="yoga-posture-image" src="{{ url_for('static', filename='Surya Namaskar step/step1.png') }}" data-src-template="{{ url_for('static', filename='Surya Namaskar step/step__STEP__.png') }}" data-step="1" alt="Step 1 posture reference: Pranamasana" decoding="async">
+          </figure>
+
         </aside>
         <section class="camera-card" aria-label="Live Surya Namaskar camera">
           <div class="camera-stage">
@@ -57,7 +42,7 @@
             <div class="round-count"><strong id="yoga-rounds">0</strong><span>rounds complete</span></div>
             <div class="progress-heading"><span>Postures</span><strong id="yoga-progress-label">0 / 12</strong></div>
             <div class="progress-track"><span id="yoga-progress"></span></div>
-            <p class="hold-label">Steady hold <strong id="yoga-hold">0.0 / 0.8 sec</strong></p>
+            <p class="hold-label">Time in pose <strong id="yoga-hold">0.0 / 3.0 sec</strong></p>
           </article>
           <article class="insight-card feedback-card">
             <p class="eyebrow">LIVE COACH</p><h2>Posture guidance</h2>
@@ -66,8 +51,7 @@
               <p id="yoga-assessment-status">Posture checks will appear when tracking starts.</p>
               <ul id="yoga-assessment-checks"></ul>
             </div>
-            <p class="save-status" id="yoga-save-status" role="status" aria-live="polite">A full 12-posture round saves automatically to Yoga History.</p>
-            <a class="report-link" id="yoga-report-link" data-report-base="{{ url_for('web.yoga_reports') }}/" href="#" hidden>View your completed round report <span aria-hidden="true">→</span></a>
+
           </article>
           <article class="insight-card angle-card">
             <p class="eyebrow">ESTIMATED JOINT ANGLES</p><small class="view-side" id="yoga-view-side">Waiting for visible landmarks</small>
@@ -76,13 +60,22 @@
             <div><span id="yoga-knees-label">Knees</span><strong id="yoga-knees">—</strong></div>
             <small>Approximate webcam measurements; not medical or expert form assessment.</small>
           </article>
+          <article class="insight-card history-card">
+            <p class="save-status" id="yoga-save-status" role="status" aria-live="polite">A full 12-posture round saves automatically to Yoga History.</p>
+            <a class="report-link" id="yoga-report-link" data-report-base="{{ url_for('web.yoga_reports') }}/" href="#" hidden>View your completed round report <span aria-hidden="true">→</span></a>
+          </article>
+          <div class="session-actions">
+            <button id="camera-start" class="start-button" type="button">Start session <span>→</span></button>
+            <button id="camera-stop" class="stop-button" type="button" disabled>Stop camera</button>
+            <p class="camera-status" id="camera-status" role="status" aria-live="polite">Camera is off</p>
+          </div>
         </aside>
       </section>
     </main>
   </div>
   <script src="https://cdn.socket.io/4.8.3/socket.io.min.js"></script>
   <script src="{{ url_for('static', filename='js/voice_output.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/camera_preview.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/camera_preview.js', v='pose-reference-1') }}"></script>
 </body>
 </html>
 

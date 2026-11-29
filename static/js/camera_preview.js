@@ -25,6 +25,7 @@
   let framePending = false;
   let lastFrameAt = 0;
   let timerStartedAt = null;
+  let meditationPersonVisible = true;
   let postureReadySince = null;
   let timerHandle = null;
   let meditationSaved = false;
@@ -35,10 +36,12 @@
     ["upright", "Upright torso"],
     ["head_aligned", "Head centered"],
     ["shoulders_level", "Shoulders level"],
+    ["body_stable", "Body stability"],
   ];
 
   const createMeditationReport = (startedAt) => ({
     startedAt,
+    movementEvents: 0,
     last: null,
     currentStatus: null,
     currentStatusSince: 0,
@@ -82,7 +85,7 @@
 
   const postureObservation = (result) => {
     const posture = result?.posture;
-    if (result?.error || !posture?.landmarks_visible || !posture?.pose_detected) {
+    if (result?.error || !posture?.landmarks_visible || !posture?.pose_detected || !posture?.baseline_ready) {
       return { status: "not_assessable", flags: null };
     }
     const flags = Object.fromEntries(reportCheckDefinitions.map(([key]) => [key, typeof posture[key] === "boolean" ? posture[key] : null]));
@@ -90,9 +93,13 @@
   };
 
   const recordMeditationFrame = (result) => {
-    if (mode !== "meditation" || timerStartedAt === null || !meditationReport) return;
+    if (mode !== "meditation" || timerStartedAt === null || !meditationReport || meditationSaved) return;
     const elapsed = Math.max(0, Math.min(Number(document.body.dataset.sessionDuration) * 60, (Date.now() - timerStartedAt) / 1000));
     const observation = postureObservation(result);
+    if (observation.flags?.body_stable === false
+        && meditationReport.last?.flags?.body_stable !== false) {
+      meditationReport.movementEvents += 1;
+    }
     if (meditationReport.last) {
       const previous = meditationReport.last;
       const delta = Math.max(0, elapsed - previous.elapsed);
@@ -117,15 +124,6 @@
       meditationReport.currentIssueSeconds = {};
     }
     meditationReport.last = { elapsed, ...observation };
-    const checksList = document.getElementById("meditation-readiness-list");
-    if (checksList) {
-      checksList.querySelectorAll("[data-check]").forEach((item) => {
-        const value = observation.flags?.[item.dataset.check];
-        item.dataset.state = value === true ? "good" : value === false ? "adjust" : "unavailable";
-        const mark = item.querySelector("i");
-        if (mark) mark.textContent = value === true ? "✓" : value === false ? "•" : "–";
-      });
-    }
   };
 
   const finalizedMeditationReport = () => {
@@ -165,6 +163,7 @@
       };
     });
     return {
+      movement_events: meditationReport.movementEvents,
       active_seconds: Number(activeSeconds.toFixed(1)),
       assessable_seconds: Number(assessable.toFixed(1)),
       good_seconds: Number(totals.good.toFixed(1)),
@@ -191,7 +190,7 @@
       const result = await response.json();
       if (!result.saved) throw new Error(result.error || "Could not save meditation history.");
       const caption = document.getElementById("timer-caption");
-      if (caption) caption.textContent = "Meditation complete · saved to your history.";
+      if (caption) caption.textContent = "Meditation complete Â· saved to your history.";
       const reportLink = document.getElementById("meditation-report-link");
       if (reportLink && result.report_url) {
         reportLink.href = result.report_url;
@@ -256,7 +255,21 @@
 
   const handleTracking = (result) => {
     if (!result) return;
+    if (mode === "meditation") meditationPersonVisible = result.pose_detected !== false;
     recordMeditationFrame(result);
+    if (mode === "meditation") {
+      document.querySelectorAll("#meditation-readiness-list [data-check]").forEach((item) => {
+        const value = result.posture?.[item.dataset.check];
+        item.dataset.state = value === true ? "good" : value === false ? "adjust" : "unavailable";
+        const mark = item.querySelector("i");
+        if (mark) mark.textContent = value === true ? "✓" : value === false ? "•" : "–";
+      });
+      const stability = document.getElementById("meditation-stability-status");
+      if (stability) stability.textContent = !result.posture?.landmarks_visible
+        ? "Stability unavailable · keep your face, hips and knees visible."
+        : !result.posture.baseline_ready ? "Learning your seated baseline…"
+        : result.posture.body_stable ? "Body steady" : "Body movement detected";
+    }
     if (result.error) {
       if (mode === "meditation" && timerStartedAt === null) postureReadySince = null;
       status.textContent = result.error;
@@ -266,7 +279,7 @@
     drawPose(result.landmarks);
     if (mode === "meditation") {
       trackingMessage.textContent = timerStartedAt === null
-        ? "Posture checks appear below. Hold a comfortable seated position to start."
+        ? (result.posture?.message || "Hold a comfortable seated position to start.")
         : "Your posture is being tracked quietly throughout your session.";
     } else {
       trackingMessage.textContent = result.message || (result.pose_detected ? "Pose detected." : "Move into view.");
@@ -281,7 +294,7 @@
       if (progressFill && result.sets_done !== undefined) {
         progressFill.style.width = `${Math.min(100, (result.sets_done / Math.max(1, result.target_sets)) * 100)}%`;
       }
-      status.textContent = result.pose_detected ? "Pose tracking is live" : "Looking for your pose…";
+      status.textContent = result.pose_detected ? "Pose tracking is live" : "Looking for your poseâ€¦";
       if (result.set_saved && saveStatus) {
         saveStatus.textContent = `Set ${result.sets_saved_through} saved to your workout history.`;
         announceFallback(`Great work. Set ${result.sets_saved_through} is complete. Take a short breath, then continue.`, { priority: true });
@@ -300,11 +313,12 @@
         postureReadySince ??= now;
         const secondsLeft = Math.max(0, Math.ceil((5000 - (now - postureReadySince)) / 1000));
         if (secondsLeft > 0) {
-          status.textContent = "Posture steady · preparing";
+          status.textContent = "Posture steady Â· preparing";
           trackingMessage.textContent = "Hold a comfortable seated position; the timer begins when ready.";
           const caption = document.getElementById("timer-caption");
           if (caption) caption.textContent = "Hold your seated posture steadily for 5 seconds to begin.";
         } else {
+          voice?.cancel();
           timerStartedAt = now;
           meditationReport = createMeditationReport(now);
           status.textContent = "Meditation started";
@@ -325,10 +339,10 @@
         }
       } else if (timerStartedAt === null && !postureReady) {
         postureReadySince = null;
-        status.textContent = "Checking seated posture…";
+        status.textContent = "Checking seated postureâ€¦";
         if (result.message) {
           const caption = document.getElementById("timer-caption");
-          if (caption) caption.textContent = "Timer and music start after you hold a ready posture for 5 seconds.";
+          if (caption) caption.textContent = result.posture?.message || "Hold a comfortable seated position to begin.";
           announceFallback(result.message, { key: `meditation:${result.message}`, requiredSamples: 3, cooldownMs: 30_000, calm: true });
         }
       }
@@ -341,11 +355,11 @@
       const progressLabel = document.getElementById("yoga-progress-label");
       const progress = document.getElementById("yoga-progress");
       const hold = document.getElementById("yoga-hold");
-      const list = document.getElementById("sequence-list");
+      const postureImage = document.getElementById("yoga-posture-image");
       const saveStatus = document.getElementById("yoga-save-status");
       const reportLink = document.getElementById("yoga-report-link");
       const sequenceCompleted = Boolean(yoga.sequence_completed || yoga.round_completed);
-      if (step) step.textContent = sequenceCompleted ? "SEQUENCE COMPLETE · 12 OF 12" : `NEXT · STEP ${yoga.step || 1} OF 12`;
+      if (step) step.textContent = sequenceCompleted ? "SEQUENCE COMPLETE Â· 12 OF 12" : `NEXT Â· STEP ${yoga.step || 1} OF 12`;
       if (name) name.textContent = sequenceCompleted ? "Surya Namaskar complete" : (yoga.step_label || yoga.step_name || "Pranamasana");
       if (cue) cue.textContent = sequenceCompleted ? "You completed all 12 postures. Take a comfortable breath." : (yoga.cue || "Move into the first posture when you are ready.");
       if (rounds && yoga.rounds_completed !== undefined) rounds.textContent = yoga.rounds_completed;
@@ -353,11 +367,14 @@
       if (progressLabel) progressLabel.textContent = `${completed} / 12`;
       if (progress) progress.style.width = `${(completed / 12) * 100}%`;
       if (hold) hold.textContent = `${Number(yoga.stable_seconds || 0).toFixed(1)} / ${Number(yoga.hold_seconds || 0.75).toFixed(1)} sec`;
-      if (list) list.querySelectorAll("[data-step]").forEach((item) => {
-        const itemStep = Number(item.dataset.step);
-        item.classList.toggle("active", itemStep === Number(yoga.step || 1) && !sequenceCompleted);
-        item.classList.toggle("complete", itemStep < Number(yoga.step || 1) || sequenceCompleted);
-      });
+      if (postureImage) {
+        const imageStep = sequenceCompleted ? 12 : Math.min(12, Math.max(1, Math.trunc(Number(yoga.step) || 1)));
+        if (postureImage.dataset.step !== String(imageStep)) {
+          postureImage.src = postureImage.dataset.srcTemplate.replace("__STEP__", imageStep);
+          postureImage.dataset.step = String(imageStep);
+        }
+        postureImage.alt = `Step ${imageStep} posture reference`;
+      }
       const metrics = yoga.metrics || {};
       const elbows = document.getElementById("yoga-elbows");
       const elbowLabel = document.getElementById("yoga-elbows-label");
@@ -369,8 +386,8 @@
       const showAngle = (...values) => {
         const visibleValues = values.filter(Number.isFinite);
         return visibleValues.length
-          ? `${Math.round(visibleValues.reduce((total, value) => total + value, 0) / visibleValues.length)}°`
-          : "—";
+          ? `${Math.round(visibleValues.reduce((total, value) => total + value, 0) / visibleValues.length)}Â°`
+          : "â€”";
       };
       if (viewSide) viewSide.textContent = yoga.both_sides_visible
         ? "Using both visible sides"
@@ -385,7 +402,7 @@
       if (elbowLabel) elbowLabel.textContent = foldPosture ? "Torso lean" : "Elbows";
       if (hipLabel) hipLabel.textContent = stepFive
         ? (stepFiveMountain ? "Inverted V angle" : "Plank body line")
-        : invertedVPosture ? "Shoulder–hip–ankle V" : "Hips";
+        : invertedVPosture ? "Shoulderâ€“hipâ€“ankle V" : "Hips";
       if (kneeLabel) kneeLabel.textContent = stepFive
         ? (stepFiveMountain ? "Hip rise" : "Hip offset")
         : invertedVPosture ? "Hip rise" : "Knees";
@@ -400,8 +417,8 @@
       };
       if (elbows) elbows.textContent = foldPosture
         ? (Number.isFinite(metrics.signed_torso_lean)
-          ? `${Math.abs(Math.round(metrics.signed_torso_lean))}° ${metrics.signed_torso_lean >= 0 ? "forward" : "back"}`
-          : "—")
+          ? `${Math.abs(Math.round(metrics.signed_torso_lean))}Â° ${metrics.signed_torso_lean >= 0 ? "forward" : "back"}`
+          : "â€”")
         : showSideAngle("elbow");
       if (hips) hips.textContent = stepFiveMountain
         ? showAngle(yoga.active_side ? metrics[`${yoga.active_side}_v_angle`] : null)
@@ -422,26 +439,26 @@
       const assessmentStatus = document.getElementById("yoga-assessment-status");
       const assessmentChecks = document.getElementById("yoga-assessment-checks");
       const trackingLabels = {
-        clear: "Tracking clear · pose checks available",
-        limited: "Tracking limited · some checks are not visible",
-        unassessable: "Can’t assess yet · adjust your camera view",
+        clear: "Tracking clear Â· pose checks available",
+        limited: "Tracking limited Â· some checks are not visible",
+        unassessable: "Canâ€™t assess yet Â· adjust your camera view",
         transition: "Move into the next posture",
         complete: "Sequence complete",
       };
       if (assessmentStatus) {
         const availableChecks = Number(assessment.assessable_checks || 0);
         const totalChecks = Number(assessment.total_checks || 0);
-        const coverage = totalChecks ? ` · ${availableChecks}/${totalChecks} checks visible` : "";
+        const coverage = totalChecks ? ` Â· ${availableChecks}/${totalChecks} checks visible` : "";
         const poseLabel = assessment.pose_status === "not_matched"
           ? "Pose needs adjustment"
           : assessment.pose_status === "candidate"
-            ? "Pose shape found · settling"
-            : assessment.pose_status === "stable_candidate"
-              ? "Pose shape stable · holding"
+            ? "Pose shape found Â· settling"
+            : assessment.pose_status === "holding_candidate"
+              ? "Pose within accepted range Â· holding"
               : assessment.pose_status === "waiting_for_transition"
                 ? "Move into the next posture"
                 : "";
-        assessmentStatus.textContent = `${trackingLabels[assessment.tracking_status] || "Checking posture and landmark visibility…"}${coverage}${poseLabel ? ` · ${poseLabel}` : ""}`;
+        assessmentStatus.textContent = `${trackingLabels[assessment.tracking_status] || "Checking posture and landmark visibilityâ€¦"}${coverage}${poseLabel ? ` Â· ${poseLabel}` : ""}`;
         assessmentStatus.dataset.state = assessment.tracking_status || "pending";
       }
       if (assessmentChecks) {
@@ -451,21 +468,21 @@
           item.className = `assessment-${check.status || "unavailable"}`;
           const mark = document.createElement("span");
           mark.setAttribute("aria-hidden", "true");
-          mark.textContent = check.status === "met" ? "✓" : check.status === "adjust" ? "•" : "–";
+          mark.textContent = check.status === "met" ? "âœ“" : check.status === "adjust" ? "â€¢" : "â€“";
           const label = document.createElement("span");
           label.textContent = check.label || "Posture check";
           item.append(mark, label);
           assessmentChecks.append(item);
         });
       }
-      status.textContent = sequenceCompleted ? "All 12 postures complete" : !result.pose_detected ? "Looking for your full-body pose…" : yoga.awaiting_transition ? "Move into the next posture to start its hold" : yoga.pose_matched ? "Posture recognized · hold steadily" : "Checking the current posture…";
+      status.textContent = sequenceCompleted ? "All 12 postures complete" : !result.pose_detected ? "Looking for your full-body poseâ€¦" : yoga.awaiting_transition ? "Move into the next posture to start its hold" : yoga.pose_matched ? "Posture recognized Â· stay within range" : "Checking the current postureâ€¦";
       if (yoga.round_completed) {
         trackingMessage.textContent = yoga.round_saved
           ? "Full round complete and saved to Yoga History. Take a comfortable breath before continuing."
           : yoga.history_save_error
             ? "Round complete, but it could not be saved. Check your connection before leaving."
             : "Full round complete. Take a comfortable breath before continuing.";
-        if (saveStatus) saveStatus.textContent = yoga.round_saved ? "Your completed round is saved to Yoga History." : "Saving the completed round…";
+        if (saveStatus) saveStatus.textContent = yoga.round_saved ? "Your completed round is saved to Yoga History." : "Saving the completed roundâ€¦";
         if (reportLink && yoga.round_saved && yoga.report_id) {
           reportLink.href = `${reportLink.dataset.reportBase}${encodeURIComponent(yoga.report_id)}`;
           reportLink.hidden = false;
@@ -530,7 +547,7 @@
     } else if (!serverVoiceEnabled) {
       voice.announce(mode === "meditation" ? "Starting your meditation session." : mode === "yoga" ? "Starting your Surya Namaskar session. Follow each posture at a comfortable pace." : "Starting your workout session.", { priority: true, calm: mode !== "workout" });
     }
-    status.textContent = "Requesting camera access…";
+    status.textContent = "Requesting camera accessâ€¦";
     try {
       if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera access is unavailable in this browser.");
       stream = await navigator.mediaDevices.getUserMedia({
@@ -543,7 +560,7 @@
       overlay.height = video.videoHeight;
       message.hidden = true;
       stopButton.disabled = false;
-      status.textContent = "Connecting to pose tracking…";
+      status.textContent = "Connecting to pose trackingâ€¦";
       if (typeof window.io !== "function") throw new Error("The live connection library did not load. Check your internet connection and refresh.");
       socket = window.io({ transports: ["websocket", "polling"] });
       socket.on("connect", () => {
@@ -553,6 +570,10 @@
         window.requestAnimationFrame(sendFrames);
       });
       socket.on("coach_voice", (payload) => {
+        if (mode === "meditation" && timerStartedAt !== null) {
+          if (!["meditation_ready", "meditation_completed", "meditation_out_of_frame"].includes(payload?.event)) return;
+          if (payload.event === "meditation_out_of_frame" && meditationPersonVisible) return;
+        }
         if (payload?.text) {
           if (serverVoiceEnabled && voice?.playServerAudio) voice.playServerAudio(payload.audio, payload.text, payload.content_type);
           else voice?.announce(payload.text, { priority: true, calm: mode === "meditation" });

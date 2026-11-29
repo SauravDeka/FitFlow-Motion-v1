@@ -208,3 +208,13 @@ table td,table th{border-color:#e8e7df}
   object-fit: cover;
   object-position: center 40%;
 }
+
+/* Separate meditation choices, using the strength library card style. */
+.dashboard-page .meditation-tile-grid{display:grid;grid-template-columns:repeat(2,minmax(0,320px));gap:16px}
+.dashboard-page .meditation-choice-description{padding:0 14px 16px;color:#657386;font-size:13px;line-height:1.5}
+.dashboard-page .meditation-choice:focus-visible{outline:3px solid #648b3e;outline-offset:3px}
+.dashboard-page .meditation-panel[hidden],.dashboard-page #session-history[hidden]{display:none!important}
+.dashboard-page .breathwork-preview{margin-top:22px;min-height:300px;padding:28px}
+.dashboard-page .breathwork-preview>p{max-width:620px;line-height:1.7}
+.dashboard-page .breathwork-status{display:inline-block;padding:6px 12px;border-radius:20px;background:#eef5e7;color:#506c30;font-size:13px;font-weight:700}
+@media(max-width:480px){.dashboard-page .meditation-tile-grid{gap:10px}.dashboard-page .meditation-choice-description{padding:0 10px 12px;font-size:12px}.dashboard-page .breathwork-preview{padding:20px}}

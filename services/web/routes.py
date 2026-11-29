@@ -1,4 +1,6 @@
 import os
+from functools import lru_cache
+from services.coaching.tts import TextToSpeech
 
 from flask import Blueprint, Response, flash, jsonify, redirect, render_template, request, session, url_for
 from services.persistence.database import (
@@ -39,6 +41,7 @@ MEDITATION_ADVICE = {
     "upright": "Sit a little taller while keeping your shoulders relaxed.",
     "head_aligned": "Bring your head gently over the center of your shoulders.",
     "shoulders_level": "Relax both shoulders and keep them level.",
+    "body_stable": "Body movement was detected relative to the seated baseline.",
 }
 
 
@@ -112,6 +115,7 @@ def dashboard():
         workout_plan=workout_plan,
         workout_presets=session.get("workout_presets", {}),
         meditation_plan=current_meditation_plan(),
+        breathwork_plan=session.get("breathwork_plan", MEDITATION_DEFAULT.copy()),
         exercises=EXERCISES,
         set_options=SET_OPTIONS,
         rep_options=REP_OPTIONS,
@@ -231,6 +235,64 @@ def meditation_session():
     )
 
 
+
+BREATHWORK_VOICE_CUES = {
+    "inhale": "Breathe in",
+    "exhale": "Breathe out",
+    "prepare": "Sit comfortably and keep your body visible. Breathing guidance will begin when your seated posture is ready.",
+    "pause": "Session paused. Breathe naturally.",
+    "resume": "Checking your seated posture before resuming.",
+    "stop": "Session stopped. Return to your natural breathing.",
+    "complete": "Your Breathwork session is complete. Return to your natural breathing.",
+}
+
+
+@lru_cache(maxsize=7)
+def breathwork_voice_audio(cue):
+    audio = TextToSpeech().speak(BREATHWORK_VOICE_CUES[cue])
+    if not audio:
+        raise ValueError("No speech audio returned")
+    return audio
+
+
+@web_bp.get("/breathwork/voice/<cue>")
+def breathwork_voice(cue):
+    auth_redirect = login_required()
+    if auth_redirect:
+        return jsonify(error="Sign in to use voice guidance."), 401
+    if cue not in BREATHWORK_VOICE_CUES:
+        return jsonify(error="Unknown voice cue."), 404
+    try:
+        return Response(breathwork_voice_audio(cue), mimetype="audio/mpeg")
+    except Exception:
+        return jsonify(error="Voice is temporarily unavailable."), 503
+
+
+@web_bp.post("/breathwork/plan")
+def save_breathwork_plan():
+    auth_redirect = login_required()
+    if auth_redirect:
+        return auth_redirect
+    duration = request.form.get("duration", type=int)
+    music = request.form.get("music", "")
+    if duration not in DURATION_OPTIONS or music not in MUSIC_OPTIONS:
+        return jsonify(saved=False, error="Choose a valid duration and music option."), 400
+    session["breathwork_plan"] = {"duration": duration, "music": music}
+    session["session_mode"] = "meditation"
+    return jsonify(saved=True, duration=duration, music=music)
+
+
+@web_bp.get("/breathwork/session")
+def breathwork_session():
+    auth_redirect = login_required()
+    if auth_redirect:
+        return auth_redirect
+    session["session_mode"] = "meditation"
+    plan = session.get("breathwork_plan", MEDITATION_DEFAULT.copy())
+    return render_template("breathwork_session.html", plan=plan,
+                           music_url=meditation_music_url(plan.get("music")))
+
+
 @web_bp.get("/yoga/surya-namaskar")
 def surya_namaskar_session():
     auth_redirect = login_required()
@@ -337,12 +399,14 @@ def complete_meditation():
         "timeline": [],
         "note": "Camera-based estimates of visible seated posture only; not a measure of mindfulness or meditation quality.",
     }
+    if "movement_events" in raw_report:
+        report["movement_events"] = int(bounded_number(raw_report.get("movement_events"), duration_cap * 2))
     try:
         overall = report["posture_consistency_percent"]
         report["posture_consistency_percent"] = (
             None if overall is None else bounded_number(overall, 100)
         )
-        for item in raw_report.get("checks", [])[:4]:
+        for item in raw_report.get("checks", [])[:5]:
             if not isinstance(item, dict):
                 continue
             report["checks"].append({

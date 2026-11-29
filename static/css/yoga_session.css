@@ -26,3 +26,88 @@ html,body{overflow-x:clip}
 
 .brand-mark-image{width:42px;height:42px;display:block;object-fit:contain;flex:0 0 42px}
 @media(max-width:680px){.brand-mark-image{width:36px;height:36px;flex-basis:36px}}
+
+/* One consistent portrait frame for every current-pose reference. */
+.posture-reference{margin:12px 0;display:flex;justify-content:center;align-items:center;min-height:0;background:#fff;border-radius:10px;overflow:hidden}
+.posture-reference img{display:block;width:auto;max-width:100%;height:clamp(220px,calc(100dvh - 460px),390px);aspect-ratio:9/16;object-fit:contain;background:#fff}
+@media(max-width:1000px){.posture-reference img{height:320px}}
+@media(max-width:680px){.posture-reference img{height:360px;max-width:100%}}
+
+/* Focus layout: reference left, uninterrupted camera centre, controls right. */
+.yoga-focus .yoga-shell{width:calc(100% - 32px);max-width:none}
+.yoga-focus main{padding:14px 0}
+.yoga-focus .topbar .back-link{margin-left:auto;white-space:nowrap}
+.yoga-focus .profile-chip{margin-left:0}
+.yoga-focus .yoga-layout{grid-template-columns:minmax(260px,.975fr) minmax(0,2.2fr) minmax(260px,.975fr);gap:16px;min-height:0;height:calc(100dvh - 102px)}
+.yoga-focus .sequence-card{min-height:0;padding:20px;overflow:hidden}
+.yoga-focus .sequence-card h1{font-size:24px}
+.yoga-focus .sequence-subtitle{display:none}
+.yoga-focus .current-posture{background:transparent;border:0;padding:0;margin-top:22px}
+.yoga-focus .current-posture>span{display:inline-block;padding:7px 10px;border-radius:20px;background:#eff5e8;font-size:10px}
+.yoga-focus .current-posture h2{font-size:22px;margin:12px 0 8px;line-height:1.15}
+.yoga-focus .current-posture p{font-size:12px;line-height:1.5}
+.yoga-focus .posture-reference{flex:1;margin:16px 0 0;position:relative}
+.yoga-focus .posture-reference img{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;max-width:100%;aspect-ratio:auto}
+.yoga-focus .camera-card{width:100%;height:100%;align-self:stretch;justify-self:stretch;position:relative}
+.yoga-focus .camera-stage{flex:1;width:100%;height:100%;aspect-ratio:auto;min-height:0}
+.yoga-focus .camera-stage video,.yoga-focus .camera-stage canvas{width:100%;height:100%;object-fit:contain;object-position:center center}
+.yoga-focus .camera-footer{flex:none;font-size:9px;padding:8px 12px}
+.yoga-focus .camera-live-badge{left:auto;right:14px;top:14px;background:#416325dc;font-size:10px}
+.yoga-focus .insights-column{min-height:0;align-self:stretch;gap:12px}
+.yoga-focus .insight-card{padding:14px 16px;border-radius:16px}
+.yoga-focus .progress-card{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}
+.yoga-focus .card-label{grid-column:1/-1}
+.yoga-focus .round-count{margin:0;gap:5px;font-size:11px}
+.yoga-focus .round-count strong{font-size:23px}
+.yoga-focus .round-count span{font-size:10px}
+.yoga-focus .progress-heading{align-self:center;align-items:center;font-size:11px}
+.yoga-focus .progress-track{grid-column:1/-1;margin:0;height:8px;background:#e7ebdf}
+.yoga-focus .hold-label{grid-column:1/-1;margin:0;font-size:11px}
+.yoga-focus .feedback-card .eyebrow{display:none}
+.yoga-focus .feedback-card h2{font-size:19px;margin-bottom:8px}
+.yoga-focus .tracking-message{font-size:12px;padding:0;background:transparent;line-height:1.5}
+.yoga-focus .pose-assessment>p,.yoga-focus .pose-assessment li{font-size:9px}
+.yoga-focus .angle-card{gap:8px}
+.yoga-focus .angle-card .eyebrow{font-size:12px;letter-spacing:.3px}
+.yoga-focus .angle-card div{padding:10px 12px;border-radius:9px;background:#f7f8f4;font-size:13px;align-items:center}
+.yoga-focus .angle-card strong{font-size:19px;color:#557b2e}
+.yoga-focus .history-card .save-status{margin:0;font-size:11px;line-height:1.5}
+.yoga-focus .session-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding:0 2px}
+.yoga-focus .camera-status{grid-column:1/-1;grid-row:1;margin:0 0 4px;text-align:left;font-size:11px}
+.yoga-focus .start-button,.yoga-focus .stop-button{margin:0;min-height:44px;justify-content:center;font-size:12px;padding:10px}
+.yoga-focus .start-button span{display:none}
+.yoga-focus .stop-button:not(:disabled){background:#648a35;color:#fff}
+@media(min-width:1001px) and (max-height:820px){
+ .yoga-focus .insights-column{gap:8px}
+ .yoga-focus .insight-card{padding:10px 12px}
+ .yoga-focus .angle-card div{padding:7px 10px}
+ .yoga-focus .angle-card strong{font-size:16px}
+ .yoga-focus .sequence-card{padding:16px}
+ .yoga-focus .current-posture{margin-top:14px}
+ .yoga-focus .current-posture h2{font-size:19px}
+ .yoga-focus .feedback-card h2{font-size:17px}
+}
+@media(min-width:1001px) and (max-height:680px){.yoga-focus .yoga-layout{height:590px}}
+@media(max-width:1000px){
+ .yoga-focus .yoga-layout{height:auto;grid-template-columns:minmax(210px,.7fr) minmax(0,1.3fr)}
+ .yoga-focus .sequence-card{grid-column:1;grid-row:1;min-height:500px}
+ .yoga-focus .camera-card{grid-column:2;grid-row:1;min-height:500px}
+ .yoga-focus .insights-column{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:1fr 1fr}
+ .yoga-focus .angle-card{grid-column:auto}
+ .yoga-focus .session-actions{grid-column:1/-1}
+ .yoga-focus .topbar{gap:16px}
+ .yoga-focus .breadcrumbs{font-size:12px}
+}
+@media(max-width:680px){
+ .yoga-focus .yoga-shell{width:calc(100% - 24px)}
+ .yoga-focus .topbar{height:auto;min-height:70px;flex-wrap:wrap;padding-block:10px;gap:8px 12px}
+ .yoga-focus .breadcrumbs{order:4;width:100%}
+ .yoga-focus .topbar .back-link{font-size:10px}
+ .yoga-focus .profile-chip{display:none}
+ .yoga-focus .yoga-layout{display:flex;height:auto;gap:12px}
+ .yoga-focus .sequence-card{order:0;min-height:480px}
+ .yoga-focus .camera-card{order:1;min-height:0;height:420px}
+ .yoga-focus .insights-column{order:2;display:flex}
+ .yoga-focus .session-actions{margin-top:0}
+ .yoga-focus .camera-footer{font-size:8px}
+}

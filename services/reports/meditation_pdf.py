@@ -97,6 +97,13 @@ def build_meditation_report_pdf(report):
     else:
         story.extend([_p("No detailed posture samples were saved for this session.", styles["small"]), Spacer(1, 6 * mm)])
 
+    if details.get("movement_events") is not None:
+        story.extend([
+            _p("BODY MOVEMENT", styles["eyebrow"]),
+            _p(f"{int(details['movement_events'])} sustained movement events detected.", styles["body"]),
+            _p("Body stability compares visible shoulder and hip movement with the seated baseline. The posture-check table shows measured steady time. Camera movement can affect this estimate.", styles["small"]),
+            Spacer(1, 6 * mm),
+        ])
     story.append(_p("MOMENTS TO REVIEW", styles["eyebrow"]))
     timeline = details.get("timeline") or []
     if timeline:

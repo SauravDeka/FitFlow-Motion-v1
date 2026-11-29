@@ -1,0 +1,159 @@
+
+.breathing-stage{display:flex;flex:1;min-height:450px;flex-direction:column;justify-content:center;align-items:center;background:#fafbf7;text-align:center;padding:30px 0;color:#648b3e}
+.breathing-stage h2{font-size:30px;margin:12px 16px;color:#17203d}
+.breathing-stage p{margin:8px 16px;line-height:1.5}
+#breathing-wave{width:100%;height:auto;overflow:hidden}
+.camera-card{width:100%}.start-button{background:#648b3e!important}
+@media(max-width:760px){.breathing-stage{min-height:340px}.breadcrumbs{display:none}.breathing-stage h2{font-size:25px}}
+
+.breathwork-viewfinder{margin:18px 0;min-width:0}
+.breathwork-viewfinder .eyebrow{font-size:9px;letter-spacing:1px}
+.breathwork-camera-frame{position:relative;aspect-ratio:4/3;overflow:hidden;background:#19212b;border-radius:12px}
+.breathwork-camera-frame video,.breathwork-camera-frame canvas{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+.breathwork-camera-frame canvas{pointer-events:none}
+#breathwork-camera-placeholder{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:18px;color:#dce6d5;font-size:12px;line-height:1.6;text-align:center}
+#breathwork-camera-placeholder[hidden]{display:none}
+
+.breathwork-voice-options{margin:0 0 18px;padding:12px;border:1px solid #e1e6dc;border-radius:12px;min-width:0}
+.breathwork-voice-options legend{font-size:12px;font-weight:700;color:#506c30;padding:0 4px}
+.breathwork-voice-options small{display:block;margin-top:4px;font-size:10px;line-height:1.5;color:#71798c;font-weight:400}
+.voice-option-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;font-size:12px;font-weight:600}
+.voice-icon-button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:44px;min-height:52px;padding:6px;border:1px solid #d5e2c6;border-radius:12px;background:#eef5e7;color:#506f2e;cursor:pointer;font:inherit}
+.voice-icon-button svg{width:22px;height:22px}
+.voice-toggle-state{font-size:10px;font-weight:700}
+.voice-icon-button[aria-pressed="false"]{background:#f3f4f2;color:#6b7179;border-color:#dfe2dc}
+.voice-icon-button[aria-pressed="true"] .voice-off-mark,.voice-icon-button[aria-pressed="false"] .voice-on-mark{display:none}
+.voice-icon-button:hover{border-color:#648b3e}
+.voice-icon-button:focus-visible{outline:3px solid #648b3e;outline-offset:3px}
+
+/* A3: compact, softly framed session workspace. */
+.breathwork-page{background:#f7f8f4}
+.breathwork-page .topbar{height:72px;background:#fff}
+.breathwork-page .session-shell{width:calc(100% - 40px);max-width:1760px}
+.breathwork-page .session-shell main{padding:20px 0}
+.breathwork-page .session-layout{display:grid;grid-template-columns:minmax(240px, .9fr) minmax(350px,1.85fr) minmax(240px,.85fr);gap:18px;align-items:stretch}
+.breathwork-page .configure-card,.breathwork-page .camera-card,.breathwork-page .insight-card{border-radius:22px;border-color:#e3e7dc;box-shadow:0 8px 24px #24351e06}
+.breathwork-page .configure-card{padding:20px;min-height:0;display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:12px}
+.breathwork-page .configure-card>.eyebrow,.breathwork-page .configure-card>h2,.breathwork-page .breathwork-viewfinder,.breathwork-page .breathwork-voice-options,.breathwork-page .edit-button{grid-column:1/-1;margin:0}
+.breathwork-page .configure-card>.eyebrow{font-size:10px}
+.breathwork-page .configure-card>h2{font-size:22px;margin-top:-5px}
+.breathwork-page .config-field{padding:9px 10px;border:1px solid #e3e7dc;border-radius:10px;gap:3px;min-width:0}
+.breathwork-page .config-field span{font-size:10px}
+.breathwork-page .config-field strong{font-size:12px;overflow-wrap:anywhere}
+.breathwork-page .breathwork-viewfinder{margin:3px 0}
+.breathwork-page .breathwork-camera-frame{max-width:320px;margin:auto;border-radius:14px}
+.breathwork-page .breathwork-voice-options{padding:5px 10px 7px;border-radius:14px}
+.breathwork-page .voice-option-row{padding:5px 0;font-size:12px}
+.breathwork-page .voice-icon-button{min-height:42px;flex-direction:row;gap:4px;min-width:58px}
+.breathwork-page .voice-icon-button svg{width:20px;height:20px}
+.breathwork-page .edit-button{padding:10px 12px}
+.breathwork-page .camera-card{grid-column:auto;grid-row:auto;width:100%;align-self:stretch;background:linear-gradient(155deg,#eef3e2,#fafbf7 58%,#e6eed8);overflow:hidden}
+.breathwork-page .breathing-stage{min-height:0;flex:1;padding:28px 0 8px;background:transparent;justify-content:center}
+.breathwork-page .breathing-stage h2{font-size:clamp(26px,3vw,44px);line-height:1.12;margin:12px 20px;order:0}
+.breathwork-page #breathing-count{background:#e1ebd0;border-radius:30px;padding:9px 20px;max-width:85%;font-size:14px;color:#425d29;min-height:38px}
+.breathwork-page .breathing-stage>p{font-size:13px}
+.breathwork-page #breathing-wave{height:clamp(140px,24vh,240px);flex-shrink:1;width:100%}
+.breathwork-page .session-actions{margin:0;padding:12px 22px 0;display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:8px}
+.breathwork-page .session-actions button{margin:0;min-height:44px;justify-content:center;padding:10px;font-size:12px;border-radius:12px}
+.breathwork-page .session-actions .stop-button{border:1px solid #bdcda9;background:#ffffffb3;color:#435d2d}
+.breathwork-page .session-actions .start-button span{margin-left:8px}
+.breathwork-page .camera-status{grid-column:1/-1;min-height:26px;margin:0;font-size:11px;line-height:1.4}
+.breathwork-page .camera-footer{background:transparent;padding:10px 18px 14px;justify-content:center;flex-wrap:wrap;font-size:9px;gap:5px 14px}
+.breathwork-page .insights-column{grid-column:auto;grid-row:auto;gap:14px}
+.breathwork-page .insight-card{padding:18px}
+.breathwork-page .duration-box{background:transparent;border:0;padding:4px 0;margin-top:10px;min-height:0}
+.breathwork-page .duration-box>strong{color:#506f2e;font-size:42px}
+.breathwork-page .duration-box small{min-height:0;font-size:11px}
+.breathwork-page .feedback-card h2{font-size:20px;margin-bottom:12px}
+.breathwork-page .tracking-message{height:auto;min-height:48px;font-size:11px;padding:10px}
+.breathwork-page .readiness-list{gap:8px}
+.breathwork-page .readiness-list span{font-size:12px;padding:3px 0}
+.breathwork-page #meditation-stability-status{font-size:11px;line-height:1.5;color:#71798c;margin:12px 0 0}
+.breathwork-page .meditation-note{margin:0;padding:12px 15px;background:#edf3e7;border-radius:16px}
+.breathwork-page .meditation-note p{font-size:11px}
+@media(min-width:1101px) and (max-height:800px){
+ .breathwork-page .session-shell main{padding:12px 0}.breathwork-page .session-layout{gap:14px}
+ .breathwork-page .configure-card{padding:14px;gap:8px}.breathwork-page .breathwork-camera-frame{max-width:250px}
+ .breathwork-page .insight-card{padding:14px}.breathwork-page .breathing-stage{padding-top:16px}
+ .breathwork-page .readiness-list{gap:4px}.breathwork-page .voice-option-row small{font-size:9px}
+}
+@media(max-width:1100px){
+ .breathwork-page .session-layout{grid-template-columns:minmax(240px,.85fr) minmax(0,1.5fr)}
+ .breathwork-page .insights-column{grid-column:1/-1;display:grid;grid-template-columns:1fr 1.3fr;align-items:start}
+ .breathwork-page .meditation-note{grid-column:1/-1}
+}
+@media(max-width:700px){
+ .breathwork-page .session-shell{width:calc(100% - 24px)}.breathwork-page .topbar{height:64px}
+ .breathwork-page .session-layout{display:flex;flex-direction:column;gap:12px}
+ .breathwork-page .camera-card{order:0}.breathwork-page .configure-card{order:1}.breathwork-page .insights-column{order:2;display:flex}
+ .breathwork-page .breathing-stage{padding:20px 0 0}.breathwork-page #breathing-wave{height:150px}
+ .breathwork-page .session-actions{padding:10px 12px 0;gap:6px}.breathwork-page .session-actions button{font-size:11px}
+ .breathwork-page .breathwork-camera-frame{max-width:300px}
+}
+
+/* Larger tracking preview, compact voice controls, edge-to-edge breathing wave. */
+.breathwork-page .breathwork-camera-frame{width:100%;max-width:none}
+.breathwork-page .voice-icon-button{min-width:44px;min-height:34px;padding:4px 6px;border-radius:9px}
+.breathwork-page .voice-icon-button svg{width:17px;height:17px}
+.breathwork-page .voice-option-row{padding:3px 0}
+.breathwork-page .breathwork-voice-options{padding:4px 10px 6px}
+.breathwork-page #breathing-wave{display:block;width:100%;height:clamp(210px,32vh,320px);flex-shrink:0;overflow:hidden}
+.breathwork-page #breathing-path{stroke-width:4}
+@media(max-width:700px){.breathwork-page #breathing-wave{height:210px}}
+
+/* Expanding-circle guide, driven by the session clock rather than a CSS loop. */
+.breathwork-page #breathing-circle{display:block;width:min(100%,320px);height:clamp(220px,32vh,320px);flex-shrink:0;overflow:visible;margin:4px auto 8px}
+.breathwork-page .breathing-outer-ring{fill:#dfeacb}
+.breathwork-page #breathing-disc{fill:#fcfdf9}
+.breathwork-page .breathing-pattern{font-size:12px;margin:6px 12px;color:#557732}
+@media(max-width:700px){.breathwork-page #breathing-circle{height:240px}}
+
+/* Prioritize the breathing visual, with balanced side panels. */
+@media(min-width:1101px){.breathwork-page .session-layout{grid-template-columns:minmax(240px,.85fr) minmax(350px,2fr) minmax(240px,.85fr)}}
+.breathwork-page .breathing-stage{padding:16px 12px 0;justify-content:center;gap:0}
+.breathwork-page .breathing-stage>.eyebrow{font-size:9px;letter-spacing:1.3px;margin:0 12px 5px}
+.breathwork-page .breathing-stage h2{font-size:clamp(24px,2.1vw,32px);margin:4px 12px 6px}
+.breathwork-page #breathing-count{font-size:12px;min-height:0;padding:5px 12px;margin:4px 12px}
+.breathwork-page .breathing-pattern{font-size:11px;margin:5px 12px}
+.breathwork-page #breathing-circle{width:min(100%,clamp(320px,52vh,560px));height:auto;aspect-ratio:1;flex-shrink:0;margin:0 auto;align-self:center}
+.breathwork-page .breathing-outer-ring{fill:#d3e3b6}
+.breathwork-page .session-actions{padding:6px 20px 0;gap:6px}
+.breathwork-page .session-actions button{min-height:36px;padding:7px 10px;font-size:11px;border-radius:10px}
+.breathwork-page .camera-status{font-size:10px;min-height:18px}
+.breathwork-page .camera-footer{font-size:8px;padding:6px 12px 10px}
+@media(max-width:700px){
+ .breathwork-page #breathing-circle{width:min(100%,360px);height:auto}
+ .breathwork-page .breathing-stage{padding:16px 10px 0}
+}
+
+/* Independent breathing cue choices. */
+.breathing-sound-option { display:grid; gap:6px; margin-bottom:8px; font-size:12px; }
+.breathing-sound-option small { display:block; font-size:10px; color:#71809a; margin-top:2px; }
+.breathing-sound-modes { display:flex; gap:3px; padding:3px; background:#f3f5ef; border-radius:10px; }
+.breathing-sound-modes button { flex:1; min-width:0; min-height:30px; padding:4px 8px; border:1px solid transparent; border-radius:8px; background:transparent; color:#526b34; font:inherit; cursor:pointer; }
+.breathing-sound-modes button[aria-pressed="true"] { background:#648b36; color:white; }
+.breathing-sound-modes button:focus-visible { outline:2px solid #344e1f; outline-offset:2px; }
+
+/* Reserve text rows so countdown changes never move the breathing circle. */
+.breathwork-page .breathing-stage h2 {
+  box-sizing:border-box; height:2.24em; min-height:2.24em; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+}
+.breathwork-page #breathing-count {
+  box-sizing:border-box; height:46px; min-height:46px; flex-shrink:0;
+  display:flex; align-items:center; justify-content:center;
+  font-variant-numeric:tabular-nums;
+}
+
+
+/* Fixed compact instruction and timer slots, including the silent transitions. */
+.breathwork-page .breathing-stage h2 {
+  font-size:clamp(20px,1.5vw,24px); line-height:1.2;
+  width:calc(100% - 24px); height:58px; min-height:58px;
+  margin:2px 12px 4px;
+}
+.breathwork-page #breathing-count {
+  width:340px; max-width:calc(100% - 24px); height:46px; min-height:46px;
+  font-size:12px; line-height:1.4; padding:5px 12px;
+  transition:none;
+}

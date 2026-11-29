@@ -87,6 +87,12 @@ class VoiceCoach:
         if mode == "yoga" and event not in {"yoga_started", "surya_step_advanced", "surya_round_completed"}:
             return False
 
+        if mode == "meditation" and event == "meditation_out_of_frame":
+            return self._enqueue(socket_id, state, {
+                "mode": mode, "event": event, "exercise": "Meditation", "metrics": {},
+                "fixed_text": "Please come back into the camera frame so your seated posture can be tracked.",
+            })
+
         if mode == "meditation":
             message = issue or metrics.get("issue", "")
             if not message:
@@ -210,6 +216,7 @@ class VoiceCoach:
                         "coach_voice",
                         {
                             "text": spoken_text,
+                            "event": item["event"],
                             "audio": self._encode_audio(audio),
                             "content_type": state["tts"].content_type,
                         },
@@ -223,7 +230,7 @@ class VoiceCoach:
             except Exception:
                 logger.exception("Coach voice failed for socket %s", socket_id)
                 fallback = item.get("fixed_text") or item.get("fallback_text") or item.get("metrics", {}).get("issue") or self._fallback(item)
-                socketio.emit("coach_voice", {"text": fallback, "audio": ""}, to=socket_id)
+                socketio.emit("coach_voice", {"text": fallback, "audio": "", "event": item["event"]}, to=socket_id)
             finally:
                 with self._lock:
                     current = self._sessions.get(socket_id)
