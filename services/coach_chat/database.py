@@ -1,4 +1,4 @@
-"""Persistence for the chat coach, isolated from the workout/meditation DB."""
+"""Persistence for the chat coach, isolated from the practice session database."""
 
 import sqlite3
 from contextlib import contextmanager

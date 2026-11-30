@@ -6,7 +6,6 @@
   const message = document.getElementById("camera-message");
   const status = document.getElementById("camera-status");
   const trackingMessage = document.getElementById("tracking-message");
-  const saveStatus = document.getElementById("workout-save-status");
   const meditationMusic = document.getElementById("meditation-music");
   const voice = window.fitflowVoice;
   const mode = document.body.dataset.trackingMode;
@@ -285,28 +284,7 @@
       trackingMessage.textContent = result.message || (result.pose_detected ? "Pose detected." : "Move into view.");
     }
 
-    if (mode === "workout") {
-      const reps = document.getElementById("live-reps");
-      const sets = document.getElementById("live-sets");
-      if (reps && result.reps !== undefined) reps.textContent = result.reps;
-      if (sets && result.sets_done !== undefined) sets.textContent = `${result.sets_done} / ${result.target_sets}`;
-      const progressFill = document.getElementById("set-progress-fill");
-      if (progressFill && result.sets_done !== undefined) {
-        progressFill.style.width = `${Math.min(100, (result.sets_done / Math.max(1, result.target_sets)) * 100)}%`;
-      }
-      status.textContent = result.pose_detected ? "Pose tracking is live" : "Looking for your poseâ€¦";
-      if (result.set_saved && saveStatus) {
-        saveStatus.textContent = `Set ${result.sets_saved_through} saved to your workout history.`;
-        announceFallback(`Great work. Set ${result.sets_saved_through} is complete. Take a short breath, then continue.`, { priority: true });
-      } else if (result.history_save_error && saveStatus) {
-        saveStatus.textContent = "A completed set could not be saved yet. It will retry automatically; check the Flask terminal if this continues.";
-      }
-      if (result.pose_detected && result.message) {
-        announceFallback(result.message, { key: `workout:${result.message}`, requiredSamples: 3, cooldownMs: 15_000 });
-      } else if (!result.pose_detected && result.message) {
-        announceFallback(result.message, { key: `workout:${result.message}`, requiredSamples: 5, cooldownMs: 20_000 });
-      }
-    } else if (mode === "meditation") {
+    if (mode === "meditation") {
       const postureReady = Boolean(result.posture?.posture_good);
       if (timerStartedAt === null && postureReady) {
         const now = Date.now();
@@ -545,7 +523,7 @@
     if (!serverVoiceEnabled && !voice?.available) {
       status.textContent = "Voice output is not supported by this browser.";
     } else if (!serverVoiceEnabled) {
-      voice.announce(mode === "meditation" ? "Starting your meditation session." : mode === "yoga" ? "Starting your Surya Namaskar session. Follow each posture at a comfortable pace." : "Starting your workout session.", { priority: true, calm: mode !== "workout" });
+      voice.announce(mode === "meditation" ? "Starting your meditation session." : "Starting your Surya Namaskar session. Follow each posture at a comfortable pace.", { priority: true, calm: true });
     }
     status.textContent = "Requesting camera accessâ€¦";
     try {
@@ -565,7 +543,6 @@
       socket = window.io({ transports: ["websocket", "polling"] });
       socket.on("connect", () => {
         status.textContent = "Pose tracker connected";
-        if (mode === "workout") socket.emit("coach_event", { event: "workout_started" });
         if (mode === "yoga") socket.emit("coach_event", { event: "yoga_started" });
         window.requestAnimationFrame(sendFrames);
       });

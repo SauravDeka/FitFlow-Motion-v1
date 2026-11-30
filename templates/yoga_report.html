@@ -7,15 +7,15 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/yoga_report.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
 </head>
-<body>
+<body class="yoga-report-page">
   {% set details = report["details"] %}
   {% set totals = namespace(compared=0) %}
   {% for posture in details.get("postures", []) %}{% if (posture.get("reference_comparison") or {}).get("similarity", {}).get("percent") is not none %}{% set totals.compared = totals.compared + 1 %}{% endif %}{% endfor %}
+    <header class="report-header"><div class="report-header-inner">
+      <a class="brand" href="{{ url_for('web.dashboard') }}"><img class="report-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><span>FitFlow Motion</span></a>
+      <nav aria-label="Report navigation"><a href="{{ url_for('web.yoga_reports') }}">All reports</a><span class="report-user">{{ session["username"] }}</span></nav>
+    </div></header>
   <div class="report-shell">
-    <header class="report-header">
-      <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">F</span><span>FitFlow <strong>Motion</strong></span></a>
-      <nav><a href="{{ url_for('web.yoga_reports') }}">All reports</a><span>{{ session["username"] }}</span></nav>
-    </header>
     <main>
       {% if details.get("is_demo") %}<aside class="report-note"><strong>SIMULATED SAMPLE — not your camera results</strong><p>This preview demonstrates the completed report using invented measurements.</p></aside>{% endif %}
       <div class="page-heading"><div><p class="eyebrow">COMPLETED ROUND</p><h1>Surya Namaskar report</h1><p>{{ report["session_time"] }} · {{ "%.1f"|format(report["duration_seconds"]) }} seconds</p></div><div class="heading-actions"><a class="back-link" href="{{ url_for('web.yoga_reports') }}">← All reports</a><a class="download-button" href="{{ url_for('web.download_yoga_report', report_id=report['id']) }}">Download PDF <span aria-hidden="true">↓</span></a></div></div>

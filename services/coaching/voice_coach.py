@@ -15,9 +15,7 @@ from services.extensions import socketio
 from services.meditation.guidance import COMPLETE_CUE, START_CUE
 
 logger = logging.getLogger(__name__)
-MAJOR_EVENTS = {"workout_started", "set_completed", "workout_completed", "yoga_started", "surya_step_advanced", "surya_round_completed"}
-FORM_CONFIRMATION_SAMPLES = 3
-FORM_ISSUE_REPEAT_SECONDS = 15
+MAJOR_EVENTS = {"yoga_started", "surya_step_advanced", "surya_round_completed"}
 
 
 class VoiceCoach:
@@ -48,8 +46,6 @@ class VoiceCoach:
                 "busy": False,
                 "active_event": None,
                 "queue": [],
-                "issue_candidate": None,
-                "issue_candidate_samples": 0,
                 "last_issue_signature": None,
                 "last_issue_at": 0.0,
                 "meditation_attempt_at": 0.0,
@@ -125,13 +121,9 @@ class VoiceCoach:
         if issue and "issue" not in metrics:
             metrics["issue"] = issue
         item_fallback = fallback_text or ""
-        if mode == "workout":
-            if not self._confirm_workout_issue(state, pipeline, event, exercise, metrics):
-                return False
-
         issue_signature = None
         if event not in MAJOR_EVENTS:
-            detected_issue = pipeline._find_form_issue(exercise, metrics)
+            detected_issue = metrics.get("issue")
             if detected_issue:
                 issue_signature = (exercise, detected_issue)
         return self._enqueue(socket_id, state, {
@@ -142,37 +134,6 @@ class VoiceCoach:
             "issue_signature": issue_signature,
             "fallback_text": item_fallback,
         })
-
-    @staticmethod
-    def _confirm_workout_issue(state, pipeline, event, exercise, metrics):
-        if event in MAJOR_EVENTS:
-            return True
-
-        issue = pipeline._find_form_issue(exercise, metrics)
-        if not issue:
-            last_issue = state["last_issue_signature"]
-            if last_issue and last_issue[0] == exercise:
-                state["last_issue_signature"] = None
-                state["last_issue_at"] = 0.0
-            state["issue_candidate"] = None
-            state["issue_candidate_samples"] = 0
-            return False
-
-        signature = (exercise, issue)
-        if state["issue_candidate"] != signature:
-            state["issue_candidate"] = signature
-            state["issue_candidate_samples"] = 1
-            return False
-
-        state["issue_candidate_samples"] += 1
-        if state["issue_candidate_samples"] < FORM_CONFIRMATION_SAMPLES:
-            return False
-        if (
-            state["last_issue_signature"] == signature
-            and time.time() - state["last_issue_at"] < FORM_ISSUE_REPEAT_SECONDS
-        ):
-            return False
-        return time.time() - pipeline.last_spoken_at >= 5
 
     def _enqueue(self, socket_id, state, item):
         should_start = False
@@ -244,9 +205,6 @@ class VoiceCoach:
     @staticmethod
     def _fallback(item):
         return {
-            "workout_started": "Let's begin. Move with control and focus on your form.",
-            "set_completed": "Great work finishing that set. Take a short breath, then continue.",
-            "workout_completed": "Excellent work completing your workout. Take a moment to recover.",
             "yoga_started": "We’ll move through twelve Surya Namaskar postures. Follow each cue at a comfortable pace.",
             "surya_step_advanced": "Good. Move smoothly into the next posture and keep your breathing comfortable.",
             "surya_round_completed": "You completed a full Surya Namaskar round. Breathe steadily before continuing.",

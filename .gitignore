@@ -4,3 +4,11 @@ __pycache__/
 *.py[cod]
 instance/*.db
 instance/*.sqlite*
+
+instance/
+.tmp/
+.tmp-reportlab/
+.uv-cache/
+.uv-cache-reportlab/
+*.before-*
+*.original-backup

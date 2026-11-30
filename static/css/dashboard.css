@@ -137,7 +137,6 @@ body.dashboard-page {
 }
 
 .mode-card:hover { transform: translateY(-2px); box-shadow: 0 10px 28px #253d1d0d; }
-.workout-mode.selected { border-color: #a9c58e; box-shadow: 0 0 0 3px #608f2e12; }
 .meditation-mode.selected { border-color: #a7cdc6; box-shadow: 0 0 0 3px #3e7d7812; }
 .mode-icon { width: 48px; height: 48px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 14px; background: var(--green-pale); color: var(--green); font-size: 26px; }
 .meditation-mode .mode-icon { background: var(--blue-pale); color: var(--blue); }
@@ -153,7 +152,6 @@ body.dashboard-page {
 .card-heading { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 .card-heading h2,.session-card h2 { margin: 7px 0 0; color: #293728; font-size: 21px; letter-spacing: -.4px; }
 .card-icon { width: 42px; height: 42px; display: grid; place-items: center; border-radius: 12px; font-size: 22px; }
-.workout-icon { background: var(--green-pale); color: var(--green); }
 .meditation-icon { background: var(--blue-pale); color: var(--blue); }
 
 .plan-form { display: grid; gap: 10px; margin-top: 22px; }
@@ -278,9 +276,8 @@ body.dashboard-page { background: #f6f5f0; }
 .session-card h2,
 .history-heading h2,
 .choose-prompt h2 { color: #171d3b; }
-.workout-mode.selected { border-color: #aaa9e9; box-shadow: 0 0 0 3px #4c49c912; }
 .meditation-mode.selected { border-color: #9ccfca; box-shadow: 0 0 0 3px #118d8712; }
-.mode-icon,.workout-icon { background: #efefff; color: #4c49c9; }
+.mode-icon{ background: #efefff; color: #4c49c9; }
 .meditation-mode .mode-icon,.meditation-icon { background: #eaf5f2; color: #118d87; }
 .mode-card-copy strong { color: #171d3b; }
 .mode-card-copy small { color: #71798c; }

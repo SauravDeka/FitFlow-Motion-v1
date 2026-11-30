@@ -1,4 +1,4 @@
-from services.config.workout_config import PROMPT
+from services.config.coach_prompt import PROMPT
 
 
 class LLMCoach:

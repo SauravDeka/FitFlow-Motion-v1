@@ -40,16 +40,6 @@ def init_db():
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
 
-        CREATE TABLE IF NOT EXISTS exercises (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id       INTEGER NOT NULL REFERENCES users(id),
-            exercise_name TEXT    NOT NULL,
-            reps          INTEGER NOT NULL DEFAULT 0,
-            sets          INTEGER NOT NULL DEFAULT 0,
-            time          REAL    NOT NULL DEFAULT 0,
-            created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        );
-
         CREATE TABLE IF NOT EXISTS meditation_sessions (
             id               INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id          INTEGER NOT NULL REFERENCES users(id),
@@ -86,45 +76,6 @@ def init_db():
     if "report_json" not in meditation_columns:
         db.execute("ALTER TABLE meditation_sessions ADD COLUMN report_json TEXT NOT NULL DEFAULT '{}' ")
     db.commit()
-    _consolidate_daily_exercise_rows(db)
-
-
-def _consolidate_daily_exercise_rows(db):
-    """Merge legacy per-set rows into one row per user/exercise/date."""
-    duplicate_days = db.execute(
-        """SELECT user_id,
-                  exercise_name,
-                  date(created_at) AS workout_date,
-                  MIN(id) AS keep_id,
-                  SUM(reps) AS reps,
-                  SUM(sets) AS sets,
-                  SUM(time) AS time
-           FROM exercises
-           WHERE date(created_at) IS NOT NULL
-           GROUP BY user_id, exercise_name, date(created_at)
-           HAVING COUNT(*) > 1"""
-    ).fetchall()
-
-    try:
-        for day in duplicate_days:
-            db.execute(
-                """UPDATE exercises
-                   SET reps = ?, sets = ?, time = ?
-                   WHERE id = ?""",
-                (day["reps"], day["sets"], day["time"], day["keep_id"]),
-            )
-            db.execute(
-                """DELETE FROM exercises
-                   WHERE user_id = ?
-                     AND exercise_name = ?
-                     AND date(created_at) = ?
-                     AND id <> ?""",
-                (day["user_id"], day["exercise_name"], day["workout_date"], day["keep_id"]),
-            )
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
 
 
 def get_or_create_user(username):
@@ -136,77 +87,6 @@ def get_or_create_user(username):
 
 def get_user_by_id(user_id):
     return get_db().execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
-
-
-def add_exercise(user_id, exercise_name, reps, sets, elapsed_seconds):
-    """Accumulate exercise totals into one row per user, exercise, and day."""
-    db = get_db()
-    values = (int(user_id), exercise_name)
-    reps = int(reps)
-    sets = int(sets)
-    try:
-        existing = db.execute(
-            """SELECT MIN(id) AS keep_id,
-                      COUNT(*) AS row_count,
-                      COALESCE(SUM(reps), 0) AS reps,
-                      COALESCE(SUM(sets), 0) AS sets,
-                      COALESCE(SUM(time), 0) AS time
-               FROM exercises
-               WHERE user_id = ?
-                 AND exercise_name = ?
-                 AND date(created_at) = date('now')""",
-            values,
-        ).fetchone()
-
-        if existing["keep_id"] is None:
-            db.execute(
-                """INSERT INTO exercises
-                   (user_id, exercise_name, reps, sets, time)
-                   VALUES (?, ?, ?, ?, ?)""",
-                (int(user_id), exercise_name, reps, sets, float(elapsed_seconds)),
-            )
-        else:
-            keep_id = existing["keep_id"]
-            db.execute(
-                """UPDATE exercises
-                   SET reps = ?, sets = ?, time = ?
-                   WHERE id = ?""",
-                (
-                    int(existing["reps"]) + reps,
-                    int(existing["sets"]) + sets,
-                    float(existing["time"]) + float(elapsed_seconds),
-                    keep_id,
-                ),
-            )
-            if existing["row_count"] > 1:
-                db.execute(
-                    """DELETE FROM exercises
-                       WHERE user_id = ?
-                         AND exercise_name = ?
-                         AND date(created_at) = date('now')
-                         AND id <> ?""",
-                    (*values, keep_id),
-                )
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-
-
-def get_users_exercises(user_id):
-    """Return one combined exercise total per calendar day, newest first."""
-    return get_db().execute(
-        """SELECT exercise_name,
-                  date(created_at) AS workout_date,
-                  SUM(reps) AS reps,
-                  SUM(sets) AS sets,
-                  SUM(time) AS time
-           FROM exercises
-           WHERE user_id = ?
-           GROUP BY exercise_name, date(created_at)
-           ORDER BY date(created_at) DESC, exercise_name ASC""",
-        (int(user_id),),
-    ).fetchall()
 
 
 def add_meditation_session(user_id, duration_minutes, music, completed=False, report=None):

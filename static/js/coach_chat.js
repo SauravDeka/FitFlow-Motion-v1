@@ -153,7 +153,7 @@
   const showWelcome = () => {
     messagesView.replaceChildren();
     addMessage("assistant", ready
-      ? "Hi! I’m FitFlow Coach. Ask me about workouts, recovery, everyday food choices, or healthy habits. What are you working toward?"
+      ? "Hi! I’m FitFlow Coach. Ask me about yoga, meditation, everyday food choices, or healthy habits. What are you working toward?"
       : "The chat is ready, but the Flask app cannot see GROQ_API_KEY. Add it to your .env file, then restart Flask.");
   };
 

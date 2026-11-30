@@ -7,11 +7,11 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/meditation_report.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
 </head>
-<body>
-  <header class="report-nav">
-    <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">F</span><span>FitFlow <strong>Motion</strong></span></a>
-    <div class="nav-actions"><a href="{{ url_for('web.dashboard') }}">← Meditation history</a><a class="download-button" href="{{ url_for('web.download_meditation_report', report_id=report['id']) }}">Download PDF ↓</a></div>
-  </header>
+<body class="meditation-report-page">
+  <header class="report-nav"><div class="meditation-report-nav-inner">
+    <a class="brand" href="{{ url_for('web.dashboard') }}"><img class="report-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><span>FitFlow Motion</span></a>
+    <nav class="nav-actions" aria-label="Report navigation"><a href="{{ url_for('web.dashboard') }}">← Meditation history</a><a class="download-button" href="{{ url_for('web.download_meditation_report', report_id=report['id']) }}">Download PDF ↓</a></nav>
+  </div></header>
   <main class="report-shell">
     {% set details = report.get('details') or {} %}
     {% set active = details.get('active_seconds', report['duration_minutes'] * 60) %}

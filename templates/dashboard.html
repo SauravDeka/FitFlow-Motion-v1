@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&amp;family=Lora:wght@500&amp;display=swap">
   <title>FitFlow Motion | Dashboard</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
@@ -16,7 +17,6 @@
       </a>
       <nav class="header-nav" aria-label="Main navigation">
         <a class="header-nav-active" href="{{ url_for('web.dashboard') }}">Home</a>
-        <a href="#mode-section">Workouts</a>
         <a href="#mode-section">Programs</a>
         <a href="#about">About</a>
       </nav>
@@ -31,133 +31,45 @@
     {% for message in get_flashed_messages() %}<p class="dashboard-alert" role="status">{{ message }}</p>{% endfor %}
 
     <section class="home-hero" aria-labelledby="home-title">
-      <img class="home-hero-image" src="{{ url_for('static', filename='images/img 1.png') }}" alt="Two athletes ready to train in a gym">
+      <div class="home-hero-gallery" aria-hidden="true">
+        {% for banner in ['UI image.png', 'images/ui image 2.png', 'images/lakeside-fade.png'] %}
+        <img class="home-hero-image" src="{{ url_for('static', filename=banner) }}" alt="">
+        {% endfor %}
+      </div>
       <div class="home-hero-copy">
-        <p class="hero-eyebrow"><span aria-hidden="true">╱</span> MOVE BETTER. FEEL STRONGER.</p>
-        <h1 id="home-title">Your fitness<br>journey starts<br>here.</h1>
-        <p class="hero-description">Your virtual coach for workouts, yoga, and meditation—with live tracking and guidance.</p>
+        <h1 id="home-title">Take a moment<br>for yourself.</h1>
+        <p class="hero-description">Move through yoga or settle into meditation, with gentle guidance at your own pace.</p>
         <div class="hero-actions">
-          <a class="hero-primary" href="#mode-section">Explore workouts</a>
-          <a class="hero-secondary" href="#mode-section">View programs</a>
+          <a class="hero-primary" href="#mode-section">Choose a session</a>
         </div>
       </div>
     </section>
 
     <section class="mode-section" id="mode-section" aria-labelledby="mode-title">
       <div class="section-heading">
-        <div><p class="section-kicker">PICK YOUR SESSION</p><h2 id="mode-title"><span aria-hidden="true">╱</span> Choose your next session</h2></div>
+        <h2 id="mode-title">Choose your practice</h2>
       </div>
       <div class="practice-tabs" role="group" aria-label="Choose a practice">
-        <form class="mode-select-form" method="post" action="{{ url_for('web.choose_mode') }}"><button class="practice-tab strength-tab {% if selected_mode == 'workout' %}active{% endif %}" name="mode" value="workout" type="submit" {% if selected_mode == 'workout' %}aria-current="page"{% endif %}>Strength</button></form>
         <form class="mode-select-form" method="post" action="{{ url_for('web.choose_mode') }}"><button class="practice-tab meditation-tab {% if selected_mode == 'meditation' %}active{% endif %}" name="mode" value="meditation" type="submit" {% if selected_mode == 'meditation' %}aria-current="page"{% endif %}>Meditation</button></form>
-        <form class="mode-select-form" method="post" action="{{ url_for('web.choose_mode') }}"><button class="practice-tab yoga-tab {% if selected_mode == 'yoga' %}active{% endif %}" name="mode" value="yoga" type="submit" {% if selected_mode == 'yoga' %}aria-current="page"{% endif %}>Yoga &amp; mobility</button></form>
+        <form class="mode-select-form" method="post" action="{{ url_for('web.choose_mode') }}"><button class="practice-tab yoga-tab {% if selected_mode == 'yoga' %}active{% endif %}" name="mode" value="yoga" type="submit" {% if selected_mode == 'yoga' %}aria-current="page"{% endif %}>Yoga</button></form>
       </div>
     </section>
 
-    {% if selected_mode == 'workout' %}
-      {% set exercise_images = {'Squats': 'squats img.png', 'Push-ups': 'pushup img.png', 'Shoulder Press': 'sholder press img .png', 'Biceps Curls (Dumbbell)': 'bicepcurls.png', 'Lunges': 'lunges img.png'} %}
-      <section class="exercise-library exercise-library-cards" aria-labelledby="exercise-library-title">
-        <div class="exercise-library-heading">
-          <div><p class="section-kicker">STRENGTH LIBRARY</p><h2 id="exercise-library-title">Choose an exercise</h2></div>
-          <span>Select an exercise to update your plan</span>
-        </div>
-        <div class="exercise-tile-grid">
-          {% for item in exercises %}
-          <button class="exercise-library-tile{% if workout_plan.exercise == item %} selected{% endif %}" type="button" data-exercise="{{ item }}" aria-pressed="{{ 'true' if workout_plan.exercise == item else 'false' }}">
-            <img src="{{ url_for('static', filename='images/' ~ exercise_images.get(item, 'squats img.png')) }}" alt="" loading="lazy">
-            <span class="exercise-tile-copy"><strong>{{ item }}</strong><span>Choose exercise <span aria-hidden="true">→</span></span></span>
-          </button>
-          {% endfor %}
-        </div>
-      </section>
-      <section class="setup-grid workout-config-grid" aria-label="Workout setup">
-        <article class="content-card setup-card workout-setup-card">
-          <div class="card-heading"><div><p class="section-kicker">WORKOUT SETUP</p><h2>Plan your session</h2></div><span class="card-icon workout-icon" aria-hidden="true">↗</span></div>
-          <form id="workout-plan-form" class="plan-form" method="post" action="{{ url_for('web.save_workout_plan') }}" data-image-map='{{ exercise_images|tojson|forceescape }}' data-image-base="{{ url_for('static', filename='images/') }}">
-            <label for="workout-exercise">Exercise</label>
-            <select id="workout-exercise" name="exercise" required>{% for item in exercises %}<option value="{{ item }}" {% if workout_plan.exercise == item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select>
-            <div class="form-row">
-              <div><label for="workout-sets">Sets</label><select id="workout-sets" name="sets" required>{% for value in set_options %}<option value="{{ value }}" {% if workout_plan.sets == value %}selected{% endif %}>{{ value }} sets</option>{% endfor %}</select></div>
-              <div><label for="workout-reps">Reps per set</label><select id="workout-reps" name="reps" required>{% for value in rep_options %}<option value="{{ value }}" {% if workout_plan.reps == value %}selected{% endif %}>{{ value }} reps</option>{% endfor %}</select></div>
-            </div>
-            <button class="primary-button" type="submit" name="save_plan" value="1">Save workout plan <span>→</span></button>
-          </form>
-        </article>
-        <article class="content-card session-card workout-summary">
-          <img id="workout-preview-image" class="practice-detail-image workout-preview-image" src="{{ url_for('static', filename='images/' ~ exercise_images.get(workout_plan.exercise, 'squats img.png')) }}" alt="{{ workout_plan.exercise }} demonstration">
-          <p class="section-kicker">YOUR CURRENT PLAN</p>
-          <h2 id="workout-preview-title">{{ workout_plan.exercise }}</h2>
-          <div class="summary-stats workout-summary-stats">
-            <div><strong id="workout-preview-sets">{{ workout_plan.sets }}</strong><span>sets</span></div>
-            <div><strong id="workout-preview-reps">{{ workout_plan.reps }}</strong><span>reps per set</span></div>
-            <div><strong id="workout-preview-total">{{ workout_plan.sets * workout_plan.reps }}</strong><span>total reps</span></div>
-          </div>
-          <p class="summary-note">Completed sets save automatically to your workout history.</p>
-          <button class="primary-link workout-start-button" type="submit" form="workout-plan-form" formaction="{{ url_for('web.start_workout') }}">Start workout <span>→</span></button>
-        </article>
-      </section>
-      <script>
-        (() => {
-          const form = document.getElementById("workout-plan-form");
-          if (!form) return;
-          const exercise = document.getElementById("workout-exercise");
-          const exerciseTiles = document.querySelectorAll(".exercise-library-tile");
-          const previewImage = document.getElementById("workout-preview-image");
-          const previewTitle = document.getElementById("workout-preview-title");
-          const imageMap = JSON.parse(form.dataset.imageMap || "{}");
-          const scrollStorageKey = "fitflow-workout-plan-scroll";
-          const savedScroll = sessionStorage.getItem(scrollStorageKey);
-          if (savedScroll) {
-            sessionStorage.removeItem(scrollStorageKey);
-            window.addEventListener("load", () => {
-              try {
-                const position = JSON.parse(savedScroll);
-                requestAnimationFrame(() => window.scrollTo(position.x || 0, position.y || 0));
-              } catch (_) {
-                // Ignore invalid saved scroll data and keep the browser's default position.
-              }
-            }, { once: true });
-          }
-          form.addEventListener("submit", (event) => {
-            if (event.submitter?.name === "save_plan") {
-              sessionStorage.setItem(scrollStorageKey, JSON.stringify({ x: window.scrollX, y: window.scrollY }));
-            }
-          });
-          const syncSelectedExercise = () => {
-            const selectedExercise = exercise.value;
-            previewTitle.textContent = selectedExercise;
-            previewImage.alt = `${selectedExercise} demonstration`;
-            if (imageMap[selectedExercise]) {
-              previewImage.src = form.dataset.imageBase + encodeURIComponent(imageMap[selectedExercise]).replaceAll("%2F", "/");
-            }
-            exerciseTiles.forEach((tile) => {
-              const selected = tile.dataset.exercise === selectedExercise;
-              tile.classList.toggle("selected", selected);
-              tile.setAttribute("aria-pressed", String(selected));
-            });
-          };
-          form.addEventListener("change", syncSelectedExercise);
-          exerciseTiles.forEach((tile) => tile.addEventListener("click", () => {
-            exercise.value = tile.dataset.exercise;
-            syncSelectedExercise();
-          }));
-        })();
-      </script>
-    {% elif selected_mode == 'meditation' %}
+    {% if selected_mode == 'meditation' %}
       <section class="exercise-library exercise-library-cards meditation-library" aria-labelledby="meditation-library-title">
         <div class="exercise-library-heading">
-          <div><p class="section-kicker">MEDITATION LIBRARY</p><h2 id="meditation-library-title">Choose your meditation</h2></div>
-          <span>Two ways to make time for yourself</span>
+          <h2 id="meditation-library-title">Choose your meditation</h2>
+          
         </div>
         <div class="meditation-tile-grid" role="group" aria-label="Choose a meditation">
           <button class="exercise-library-tile meditation-choice selected" type="button" data-meditation="silent-sit" aria-pressed="true" aria-controls="silent-sit-panel">
-            <img src="{{ url_for('static', filename='images/img 3.png') }}" alt="" loading="lazy">
-            <span class="exercise-tile-copy"><strong>Silent Sit</strong><span>Choose meditation →</span></span>
-            <span class="meditation-choice-description">Seated meditation with posture guidance.</span>
+            <img src="{{ url_for('static', filename='images/silent-sit-garden.png') }}" alt="" loading="lazy">
+            <span class="exercise-tile-copy"><strong>Silent Sit</strong><span class="meditation-selected-mark" aria-hidden="true">✓</span></span>
+            <span class="meditation-choice-description">Settle into stillness with gentle posture guidance.</span>
           </button>
           <button class="exercise-library-tile meditation-choice" type="button" data-meditation="breathwork" aria-pressed="false" aria-controls="breathwork-panel">
-            <img src="{{ url_for('static', filename='images/img 3.png') }}" alt="" loading="lazy">
-            <span class="exercise-tile-copy"><strong>Breathwork</strong><span>Choose meditation →</span></span>
+            <img src="{{ url_for('static', filename='images/breathwork-garden.png') }}" alt="" loading="lazy">
+            <span class="exercise-tile-copy"><strong>Breathwork</strong><span class="meditation-selected-mark" aria-hidden="true">✓</span></span>
             <span class="meditation-choice-description">Follow a gentle inhale and exhale rhythm.</span>
           </button>
         </div>
@@ -178,18 +90,17 @@
               <span><strong>Watch tutorial</strong><small>Learn a simple meditation</small></span>
             </button>
           </div>
-        </article>
-        <article class="content-card session-card meditation-summary">
-          <img class="practice-detail-image" src="{{ url_for('static', filename='images/img 3.png') }}" alt="A person sitting peacefully in meditation">
-          <p class="section-kicker">YOUR CURRENT PLAN</p><h2>Silent Sit</h2>
+          <div class="meditation-saved-plan">
+          <p class="section-kicker">SAVED PLAN</p>
           <div class="duration-display"><strong>{{ meditation_plan.duration }}</strong><span>minutes</span></div>
           <p class="summary-note">Background music: <strong>{{ meditation_plan.music }}</strong></p>
           <a class="primary-link meditation-link" href="{{ url_for('web.meditation_session') }}">Start Silent Sit <span>→</span></a>
+          </div>
         </article>
       </section>
       <section class="setup-grid meditation-panel" id="breathwork-panel" aria-label="Breathwork setup" hidden>
         <article class="content-card setup-card meditation-setup-card">
-          <div class="card-heading"><div><p class="section-kicker">BREATHWORK SETUP</p><h2>Make space for your breath</h2></div></div>
+          <div class="card-heading"><div><p class="section-kicker">MEDITATION SETUP</p><h2>Breathwork</h2></div></div>
           <form id="breathwork-plan-form" class="plan-form" method="post" action="{{ url_for('web.save_breathwork_plan') }}">
             <label for="breathwork-duration">Duration</label>
             <select id="breathwork-duration" name="duration">{% for value in duration_options %}<option value="{{ value }}" {% if breathwork_plan.duration == value %}selected{% endif %}>{{ value }} minutes</option>{% endfor %}</select>
@@ -199,13 +110,12 @@
             <p id="breathwork-save-status" role="status"></p>
           </form>
           <p class="summary-note">Inhale for 5 seconds, then exhale for 5 seconds. The guide begins after your seated posture is ready.</p>
-        </article>
-        <article class="content-card session-card meditation-summary">
-          <img class="practice-detail-image" src="{{ url_for('static', filename='images/img 3.png') }}" alt="A person seated for Breathwork">
-          <p class="section-kicker">YOUR CURRENT PLAN</p><h2>Breathwork</h2>
+          <div class="meditation-saved-plan">
+          <p class="section-kicker">SAVED PLAN</p>
           <div class="duration-display"><strong id="breathwork-plan-minutes">{{ breathwork_plan.duration }}</strong><span>minutes</span></div>
           <p class="summary-note">Background music: <strong id="breathwork-plan-music">{{ breathwork_plan.music }}</strong></p>
           <a class="primary-link meditation-link" href="{{ url_for('web.breathwork_session') }}">Start Breathwork <span>→</span></a>
+          </div>
         </article>
       </section>
       <script>
@@ -256,7 +166,7 @@
           </div>
         </article>
         <article class="content-card session-card yoga-summary">
-          <img class="practice-detail-image" src="{{ url_for('static', filename='images/img 4.png') }}" alt="A person practicing yoga">
+          <img class="practice-detail-image" src="{{ url_for('static', filename='images/yoga-garden-cover.png') }}" alt="A person practicing yoga">
           <p class="section-kicker">YOUR SEQUENCE</p><h2>One complete round</h2>
           <div class="duration-display"><strong>12</strong><span>guided postures</span></div>
           <p class="summary-note">Camera angle checks are estimates. The tracker cannot confirm hand, chest, knee, or foot contact with the mat.</p>
@@ -264,7 +174,7 @@
         </article>
       </section>
     {% else %}
-      <section class="content-card choose-prompt"><span class="prompt-icon" aria-hidden="true">✦</span><h2>Choose your session to get started</h2><p>Select Workout, Meditation, or Yoga above to see your session options.</p></section>
+      <section class="content-card choose-prompt"><span class="prompt-icon" aria-hidden="true">✦</span><h2>Choose your session to get started</h2><p>Select Meditation or Yoga above to see your session options.</p></section>
     {% endif %}
 
     {% if selected_mode == 'meditation' %}
@@ -301,31 +211,6 @@
         </table></div>
       {% else %}<p class="history-empty">Complete a full 12-posture round and it will appear here.</p>{% endif %}
     </section>
-    {% else %}
-    <section class="content-card history-card" id="session-history" aria-labelledby="history-title">
-      <div class="card-heading history-heading"><div><p class="section-kicker">YOUR PROGRESS</p><h2 id="history-title">Workout History</h2></div><span class="history-caption">Grouped by exercise and date</span></div>
-      {% if workout_history %}
-        <div class="history-table-wrap">
-          <table class="history-table">
-            <thead><tr><th scope="col">#</th><th scope="col">Exercise</th><th scope="col">Date</th><th scope="col">Reps</th><th scope="col">Sets</th><th scope="col">Time (sec)</th></tr></thead>
-            <tbody>
-              {% for item in workout_history %}
-              <tr>
-                <th scope="row">{{ loop.index }}</th>
-                <td>{{ item["exercise_name"] }}</td>
-                <td>{{ item["workout_date"] or "—" }}</td>
-                <td>{{ item["reps"] }}</td>
-                <td>{{ item["sets"] }}</td>
-                <td>{{ "%.4f"|format(item["time"]) }}</td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      {% else %}
-        <p class="history-empty">Your completed workout sets will appear here.</p>
-      {% endif %}
-    </section>
     {% endif %}
   </main>
 
@@ -354,11 +239,14 @@
   </dialog>
   {% endif %}
 
-  <section class="journey-banner" id="about" aria-label="Start your fitness journey">
-    <p>Small steps. <strong>Stronger every day.</strong></p>
-    <a href="#mode-section">Start your journey <span aria-hidden="true">→</span></a>
+  <section class="journey-banner" id="about" aria-labelledby="camera-privacy-title">
+    <div class="camera-privacy-copy">
+      <h2 id="camera-privacy-title">Camera privacy and control</h2>
+      <p>You decide when your camera is on. Camera access requires your browser’s permission and begins when you start a session. You can stop the camera at any time.</p>
+    </div>
+    <a href="#mode-section">Choose a session <span aria-hidden="true">→</span></a>
   </section>
-  <footer class="site-footer"><span>FITFLOW MOTION</span><span>Build strength. Find your balance.</span></footer>
+  <footer class="site-footer"><span>FITFLOW MOTION</span><span>Yoga and meditation</span></footer>
   <section class="coach-widget" id="coach-widget" aria-label="FitFlow Coach chat" hidden>
     <div class="coach-widget-bar">
       <div class="coach-widget-brand"><img class="coach-widget-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><div><strong>FitFlow Motion</strong><span>FitFlow Coach</span></div></div>
@@ -370,7 +258,7 @@
     </div>
     <iframe class="coach-widget-frame" id="coach-widget-frame" data-src="{{ url_for('coach_chat.coach_page', embed=1) }}" title="Chat with FitFlow Coach" loading="lazy"></iframe>
   </section>
-  <button class="coach-float" id="coach-widget-toggle" type="button" aria-label="Open FitFlow Coach" aria-controls="coach-widget" aria-expanded="false">✦</button>
+  <button class="coach-float" id="coach-widget-toggle" type="button" aria-label="Open FitFlow Coach" aria-controls="coach-widget" aria-expanded="false" title="Chat with FitFlow Coach"><span class="coach-chat-icon" aria-hidden="true"><span></span></span></button>
   <script>
     (() => {
       const dialog = document.getElementById("yoga-tutorial-dialog");

@@ -1,4 +1,4 @@
-"""Pose inference shared by the workout and meditation live pages."""
+"""Pose inference shared by the yoga and meditation live pages."""
 
 import base64
 import binascii
@@ -12,11 +12,6 @@ import numpy as np
 from mediapipe.tasks import python
 from mediapipe.tasks.python import vision
 
-from detectors.biceps_curl import BicepsCurlDetector
-from detectors.lunges import LungesDetector
-from detectors.pushup import PushUpDetector
-from detectors.shoulder_press import ShoulderPressDetector
-from detectors.squat import SquatDetector
 from services.meditation.posture import MeditationPostureChecker
 from services.yoga.surya_namaskar import SuryaNamaskarTracker
 
@@ -27,17 +22,8 @@ POSE_CONNECTIONS = [
     (29, 31), (30, 32), (27, 31), (28, 32),
 ]
 
-DETECTOR_TYPES = {
-    "Squats": SquatDetector,
-    "Push-ups": PushUpDetector,
-    "Biceps Curls (Dumbbell)": BicepsCurlDetector,
-    "Shoulder Press": ShoulderPressDetector,
-    "Lunges": LungesDetector,
-}
-
-
 class PoseEngine:
-    """Load MediaPipe once and keep separate rep/posture state for each socket."""
+    """Load MediaPipe once and keep separate posture state for each socket."""
 
     def __init__(self):
         model_path = Path(__file__).resolve().parents[2] / "ml_models" / "pose_landmarker_full.task"
@@ -63,22 +49,7 @@ class PoseEngine:
         with self._lock:
             self._states.pop(socket_id, None)
 
-    def complete_set_save(self, socket_id, succeeded):
-        with self._lock:
-            state = self._states.get(socket_id)
-            if not state:
-                return
-            pending = state.get("pending_set_save")
-            if not pending:
-                return
-            state["pending_set_save"] = None
-            if succeeded:
-                state["last_saved_sets_completed"] = pending["sets_completed"]
-                state["set_cycle_started_at"] = pending["saved_at"]
-            else:
-                state["save_retry_after"] = time.monotonic() + 2.0
-
-    def process_frame(self, socket_id, data_url, mode, exercise=None, plan=None):
+    def process_frame(self, socket_id, data_url, mode):
         if not isinstance(data_url, str) or "," not in data_url:
             raise ValueError("Camera frame was not received in JPEG format.")
         encoded = data_url.split(",", 1)[1]
@@ -152,78 +123,13 @@ class PoseEngine:
                     "yoga": yoga,
                 }
 
-            detector = state["detectors"].get(exercise)
-            if detector is None:
-                return {"pose_detected": True, "landmarks": points, "message": "Choose a supported exercise."}
-
-            metrics = detector.process(landmarks)
-            reps = int(metrics.get("reps", 0))
-            state["latest_reps"] = reps
-            plan = plan or {}
-            target_sets = max(1, int(plan.get("sets", 3)))
-            reps_per_set = max(1, int(plan.get("reps", 10)))
-            sets_done = min(target_sets, reps // reps_per_set)
-            reps_in_set = 0 if sets_done >= target_sets else reps % reps_per_set
-            total_sets_completed = reps // reps_per_set
-            save_payload = state.get("pending_set_save")
-            now = time.monotonic()
-            if (
-                save_payload is None
-                and total_sets_completed > state["last_saved_sets_completed"]
-                and now >= state["save_retry_after"]
-            ):
-                newly_completed = total_sets_completed - state["last_saved_sets_completed"]
-                save_payload = {
-                    "reps": newly_completed * reps_per_set,
-                    "sets": newly_completed,
-                    "elapsed_seconds": max(0.0, now - state["set_cycle_started_at"]),
-                    "sets_completed": total_sets_completed,
-                    "saved_at": now,
-                }
-                state["pending_set_save"] = save_payload
-            form_message = self._workout_message(exercise, metrics)
-            response = {
-                "pose_detected": True,
-                "landmarks": points,
-                "message": form_message,
-                "metrics": metrics,
-                "reps": reps,
-                "sets_done": sets_done,
-                "target_sets": target_sets,
-                "reps_in_set": reps_in_set,
-                "reps_per_set": reps_per_set,
-            }
-            if save_payload:
-                response["_completed_set_save"] = dict(save_payload)
-            return response
-
     @staticmethod
     def _new_state(mode):
         return {
             "mode": mode,
-            "started_at": time.monotonic(),
-            "set_cycle_started_at": time.monotonic(),
-            "latest_reps": 0,
-            "last_saved_sets_completed": 0,
-            "pending_set_save": None,
-            "save_retry_after": 0.0,
             "posture": MeditationPostureChecker(),
             "yoga": SuryaNamaskarTracker(),
-            "detectors": {name: detector() for name, detector in DETECTOR_TYPES.items()},
         }
-
-    @staticmethod
-    def _workout_message(exercise, metrics):
-        if exercise == "Squats":
-            return metrics.get("depth_status", "Keep moving with control.")
-        if exercise == "Push-ups":
-            return f"Body: {metrics.get('body_alignment', '—')} · Hips: {metrics.get('hip_status', '—')}"
-        if exercise == "Biceps Curls (Dumbbell)":
-            return f"Arm: {metrics.get('shoulder_status', '—')} · Form: {metrics.get('swing_status', '—')}"
-        if exercise == "Shoulder Press":
-            return f"Press: {metrics.get('extension_status', '—')} · Back: {metrics.get('back_arch_status', '—')}"
-        return f"Balance: {metrics.get('balance_status', '—')}"
-
 
 _engine = None
 _engine_lock = threading.Lock()

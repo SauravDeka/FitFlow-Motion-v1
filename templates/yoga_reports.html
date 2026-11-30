@@ -7,12 +7,12 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/yoga_report.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
 </head>
-<body>
+<body class="yoga-report-page">
+    <header class="report-header"><div class="report-header-inner">
+      <a class="brand" href="{{ url_for('web.dashboard') }}"><img class="report-logo" src="{{ url_for('static', filename='images/logo.png') }}" alt=""><span>FitFlow Motion</span></a>
+      <nav aria-label="Report navigation"><a href="{{ url_for('web.dashboard') }}">Dashboard</a><span class="report-user">{{ session["username"] }}</span></nav>
+    </div></header>
   <div class="report-shell">
-    <header class="report-header">
-      <a class="brand" href="{{ url_for('web.dashboard') }}"><span class="brand-mark">F</span><span>FitFlow <strong>Motion</strong></span></a>
-      <nav><a href="{{ url_for('web.dashboard') }}">Yoga history</a><span>{{ session["username"] }}</span></nav>
-    </header>
     <main>
       <div class="page-heading"><div><p class="eyebrow">YOUR PRACTICE</p><h1>Surya Namaskar reports</h1><p>Review the tracked posture checks for each completed round.</p></div><a class="back-link" href="{{ url_for('web.dashboard') }}">← Back to dashboard</a></div>
       {% if reports %}

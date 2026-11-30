@@ -6,7 +6,6 @@ from flask import Blueprint, Response, flash, jsonify, redirect, render_template
 from services.persistence.database import (
     add_meditation_session,
     get_or_create_user,
-    get_users_exercises,
     get_users_meditation_sessions,
     get_users_yoga_reports,
     get_users_yoga_sessions,
@@ -18,9 +17,6 @@ from services.reports.meditation_pdf import build_meditation_report_pdf
 
 web_bp = Blueprint("web", __name__)
 
-EXERCISES = ["Squats", "Push-ups", "Shoulder Press", "Biceps Curls (Dumbbell)", "Lunges"]
-SET_OPTIONS = [2, 3, 4]
-REP_OPTIONS = [8, 10, 12]
 DURATION_OPTIONS = [3, 5, 10, 15, 20]
 MUSIC_TRACKS = {
     "No music": None,
@@ -34,7 +30,6 @@ MUSIC_ALIASES = {
     "Rain sounds": "Rain Sounds",
     "Soft instrumental": "Deep Meditation 2",
 }
-WORKOUT_DEFAULT = {"exercise": "Squats", "sets": 3, "reps": 10}
 MEDITATION_DEFAULT = {"duration": 10, "music": "No music"}
 MEDITATION_ADVICE = {
     "seated": "Sit with your hips and knees comfortably bent.",
@@ -105,23 +100,13 @@ def dashboard():
     auth_redirect = login_required()
     if auth_redirect:
         return auth_redirect
-    workout_plan = dict(session.get("workout_plan", WORKOUT_DEFAULT))
-    if workout_plan.get("reps") not in REP_OPTIONS:
-        workout_plan["reps"] = WORKOUT_DEFAULT["reps"]
-        session["workout_plan"] = workout_plan
     return render_template(
         "dashboard.html",
         selected_mode=session.get("session_mode"),
-        workout_plan=workout_plan,
-        workout_presets=session.get("workout_presets", {}),
         meditation_plan=current_meditation_plan(),
         breathwork_plan=session.get("breathwork_plan", MEDITATION_DEFAULT.copy()),
-        exercises=EXERCISES,
-        set_options=SET_OPTIONS,
-        rep_options=REP_OPTIONS,
         duration_options=DURATION_OPTIONS,
         music_options=MUSIC_OPTIONS,
-        workout_history=get_users_exercises(session["user_id"]),
         meditation_history=get_users_meditation_sessions(session["user_id"]),
         yoga_history=get_users_yoga_sessions(session["user_id"]),
         yoga_reports=get_users_yoga_reports(session["user_id"]),
@@ -134,71 +119,14 @@ def choose_mode():
     if auth_redirect:
         return auth_redirect
     mode = request.form.get("mode", "")
-    if mode == "workout":
-        session["session_mode"] = mode
-        session["workout_plan"] = WORKOUT_DEFAULT.copy()
-    elif mode == "meditation":
+    if mode == "meditation":
         session["session_mode"] = mode
         session["meditation_plan"] = MEDITATION_DEFAULT.copy()
     elif mode == "yoga":
         session["session_mode"] = mode
     else:
-        flash("Choose Workout or Yoga & Meditation to continue.")
+        flash("Choose Yoga or Meditation to continue.")
     return redirect(url_for("web.dashboard"))
-
-
-@web_bp.post("/save-workout-plan")
-def save_workout_plan():
-    auth_redirect = login_required()
-    if auth_redirect:
-        return auth_redirect
-    exercise = request.form.get("exercise", "")
-    sets = request.form.get("sets", type=int)
-    reps = request.form.get("reps", type=int)
-    if exercise not in EXERCISES or sets not in SET_OPTIONS or reps not in REP_OPTIONS:
-        flash("Choose a valid exercise, set count, and reps per set.")
-    elif request.form.get("save_preset") == "1":
-        presets = dict(session.get("workout_presets", {}))
-        presets[exercise] = {"sets": sets, "reps": reps}
-        session["workout_presets"] = presets
-        flash(f"{exercise} plan saved as a preset.")
-    else:
-        session["workout_plan"] = {"exercise": exercise, "sets": sets, "reps": reps}
-        session["session_mode"] = "workout"
-        flash("Workout plan saved.")
-    return redirect(url_for("web.dashboard"))
-
-
-@web_bp.post("/workout/start")
-def start_workout():
-    auth_redirect = login_required()
-    if auth_redirect:
-        return auth_redirect
-    exercise = request.form.get("exercise", "")
-    sets = request.form.get("sets", type=int)
-    reps = request.form.get("reps", type=int)
-    if exercise not in EXERCISES or sets not in SET_OPTIONS or reps not in REP_OPTIONS:
-        flash("Choose a valid exercise, set count, and reps per set.")
-        return redirect(url_for("web.dashboard"))
-    session["workout_plan"] = {"exercise": exercise, "sets": sets, "reps": reps}
-    session["session_mode"] = "workout"
-    return redirect(url_for("web.workout_session"))
-
-
-@web_bp.get("/workout/session")
-def workout_session():
-    auth_redirect = login_required()
-    if auth_redirect:
-        return auth_redirect
-    if session.get("session_mode") != "workout":
-        flash("Choose Workout and save a workout plan first.")
-        return redirect(url_for("web.dashboard"))
-    plan = session.get("workout_plan", WORKOUT_DEFAULT)
-    return render_template(
-        "workout_session.html",
-        plan=plan,
-        groq_voice_enabled=bool(os.environ.get("GROQ_API_KEY")),
-    )
 
 
 @web_bp.post("/save-meditation-plan")

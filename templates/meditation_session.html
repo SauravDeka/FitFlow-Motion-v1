@@ -6,7 +6,6 @@
   <title>Silent Sit | FitFlow Motion</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/meditation_session.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/brand_theme.css') }}">
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/silent_sit.css', v='camera-first-1') }}">
 </head>
 <body class="silent-sit-page" data-tracking-mode="meditation" data-session-duration="{{ plan.duration }}" data-groq-voice-enabled="{{ 'true' if groq_voice_enabled else 'false' }}">
   {% if music_url %}<audio id="meditation-music" src="{{ music_url }}" preload="none" loop></audio>{% endif %}
