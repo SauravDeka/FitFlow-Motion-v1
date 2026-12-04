@@ -32,9 +32,11 @@ Flask runs the web application. Socket.IO sends camera frames from the browser t
 
 OpenCV prepares camera frames for pose tracking. It is an image-processing library. It does not decide whether a posture is correct by itself.
 
-### MediaPipe Pose Landmarker
+### MediaPipe Pose Landmarker Full model
 
-MediaPipe analyses each frame and estimates the locations of body landmarks, such as the shoulders, elbows, hips, knees, and ankles. Lighting, camera position, and body parts hidden from view can affect these estimates.
+FitFlow Motion uses the **MediaPipe Pose Landmarker Full model** for pose estimation. It processes camera frames and estimates 33 body landmarks, including the shoulders, elbows, hips, knees, and ankles. The application uses these estimated landmarks to calculate selected joint angles and evaluate posture rules.
+
+The model’s estimates can be affected by camera position, lighting, and body parts being hidden or outside the frame.
 
 ### Joint angles and posture rules
 
