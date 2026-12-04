@@ -48,6 +48,12 @@ During yoga, the session advances when the required checks stay within the appâ€
 
 The browser displays the pose overlay and session guidance. Breathwork includes an animated guide timed to the inhale and exhale phases. After a session, FitFlow Motion creates a report from the session information recorded by the application.
 
+### LLM voice coaching
+
+For supported coaching events, FitFlow Motion sends the event and posture context to the `openai/gpt-oss-120b` model through the Groq API. The generated text is converted to speech with Microsoft Edge Text-to-Speech and sent to the browser for playback. Some short, rule-based posture cues are spoken directly without LLM-generated text.
+
+Groq-powered coaching requires a `GROQ_API_KEY` environment variable.
+
 ## Features
 
 ### Guided yoga
