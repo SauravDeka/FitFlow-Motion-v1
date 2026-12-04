@@ -6,9 +6,13 @@ FitFlow Motion is a browser-based project that uses a webcam and computer vision
 
 ## Live demo
 
-**Try FitFlow Motion:** [https://fitflow-motion-v1.onrender.com](https://fitflow-motion-v1.onrender.com)
+[Open FitFlow Motion](https://fitflow-motion-v1.onrender.com)
 
-The demo runs on Render’s free tier, so startup and live tracking may be slower. Results can also vary with camera position, lighting, and visibility..
+The demo runs on Render’s free tier, so startup and live tracking may be slower. Results can also vary with camera position, lighting, and visibility.
+
+## Project demonstration
+
+[Watch the FitFlow Motion recorded demo videos](https://drive.google.com/drive/folders/1Q5vKtKXlZqp4NxWngPtXHSGYkE0CqbLx?usp=sharing)
 
 ## How the technology works
 
